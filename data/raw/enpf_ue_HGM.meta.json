@@ -1,0 +1,10 @@
+{
+  "source": "ENPF JSC, invest.enpf.kz platform, public API",
+  "api_id": 9,
+  "manager": "Halyk Global Markets",
+  "series": "Pension asset unit value, KZT, daily",
+  "file": "enpf_ue_HGM.json",
+  "url": "https://invest.enpf.kz/api/invest/getUEById?id=9",
+  "pulled_at": "2026-11-18T21:52:09",
+  "bytes": 107841
+}

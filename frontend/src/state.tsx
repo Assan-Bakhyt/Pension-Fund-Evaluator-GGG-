@@ -1,0 +1,81 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { Meta } from "./api";
+
+export type Sex = "male" | "female" | "unspecified";
+
+// Choices shared by all screens (product v3): who the saver is (age, sex — session only, never stored),
+// which companies are ticked, the headline manager, savings and window.
+export type Choices = {
+  manager: string; amount: number; window: string;
+  age: number | null; sex: Sex; selected: string[];
+  mix: Record<string, number>;          // pension mix: private manager -> % typed by the saver (ENPF/NBK gets the rest)
+};
+type Ctx = { meta: Meta; choices: Choices; set: (c: Partial<Choices>) => void; toggle: (key: string) => void };
+const ChoicesContext = createContext<Ctx | null>(null);
+
+/** Keep the register order whatever order the boxes were ticked in. */
+function ordered(meta: Meta, keys: Iterable<string>) {
+  const s = new Set(keys);
+  return meta.entities.map((e) => e.data_key).filter((k) => s.has(k));
+}
+
+export function ChoicesProvider({ meta, children }: { meta: Meta; children: ReactNode }) {
+  const [choices, setChoices] = useState<Choices>(() => ({
+    manager: meta.managers[0].key, amount: 3_000_000, window: meta.default_window,
+    age: null, sex: "unspecified",
+    selected: meta.entities.filter((e) => e.default_selected).map((e) => e.data_key),
+    mix: {},
+  }));
+  const ipm = new Set(meta.managers.map((m) => m.key));
+
+  const set = (c: Partial<Choices>) => setChoices((p) => {
+    const next = { ...p, ...c };
+    if (c.selected) next.selected = ordered(meta, c.selected);
+    // The headline manager is always ticked: picking it ticks it; unticking it moves the headline on.
+    if (c.manager && !next.selected.includes(c.manager)) next.selected = ordered(meta, [...next.selected, c.manager]);
+    if (!next.selected.includes(next.manager)) next.manager = next.selected.find((k) => ipm.has(k)) ?? next.manager;
+    return next;
+  });
+  const toggle = (key: string) => set({
+    selected: choices.selected.includes(key) ? choices.selected.filter((k) => k !== key) : [...choices.selected, key],
+  });
+  return <ChoicesContext.Provider value={{ meta, choices, set, toggle }}>{children}</ChoicesContext.Provider>;
+}
+
+export function useChoices() {
+  const c = useContext(ChoicesContext);
+  if (!c) throw new Error("useChoices outside ChoicesProvider");
+  return c;
+}
+
+/** The ticked private managers, and the headline one (null if none is ticked). */
+export function useSelection() {
+  const { meta, choices } = useChoices();
+  const ipm = choices.selected.filter((k) => k !== meta.benchmark.key);
+  const focus = ipm.includes(choices.manager) ? choices.manager : (ipm[0] ?? null);
+  return { keys: choices.selected, ipm, focus };
+}
+
+/** The mix as sent to the core: only ticked managers that may receive savings, with a share typed in. */
+export function useMixRequest(allocatable: (k: string) => boolean) {
+  const { choices } = useChoices();
+  const { keys, ipm } = useSelection();
+  const weights_pct = Object.fromEntries(ipm.filter((k) => allocatable(k) && (choices.mix[k] ?? 0) > 0)
+    .map((k) => [k, choices.mix[k]]));
+  return { weights_pct, keys, window: choices.window, amount: choices.amount, age: choices.age, sex: choices.sex,
+           rebalance: "none" as const, active: Object.keys(weights_pct).length > 0 };
+}
+
+/** Load async data; re-runs when `deps` change. Errors are shown, never hidden. */
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
+  const [state, setState] = useState<{ data?: T; error?: unknown; loading: boolean }>({ loading: true });
+  useEffect(() => {
+    let live = true;
+    setState((s) => ({ ...s, loading: true, error: undefined }));
+    fn().then((data) => live && setState({ data, loading: false }))
+        .catch((error) => live && setState({ error, loading: false }));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return state;
+}

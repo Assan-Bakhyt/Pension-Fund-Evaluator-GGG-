@@ -1,0 +1,89 @@
+# Legal facts used by the app (product v3, docs/context/05 §2.2). A fact that is not here — with a source
+# and an "as of" date — is not applied. `applied` says whether any code path uses the fact today.
+# `verified: true` only after a team member read the source document (set verified_by / verified_on).
+# Texts: English is the reference; statement_i18n holds the Russian / Kazakh versions shown in the UI.
+
+as_of: "2026-11-20"
+
+facts:
+  - id: transfer_up_to_100pct
+    statement: >-
+      Since 7 September 2026 contributors can transfer up to 100% of their compulsory pension savings (OPV)
+      to investment portfolio managers; the minimum-sufficiency threshold no longer limits transfers.
+      Applies to compulsory pension savings (OPV); check the source for other contribution types.
+    statement_i18n:
+      ru: >-
+        С 7 сентября 2026 года вкладчики могут переводить управляющим инвестиционным портфелем до 100%
+        обязательных пенсионных накоплений (ОПВ); порог минимальной достаточности больше не ограничивает перевод.
+        Относится к обязательным пенсионным накоплениям (ОПВ); для других видов взносов проверьте источник.
+      kk: >-
+        2026 жылғы 7 қыркүйектен бастап салымшылар міндетті зейнетақы жинақтарының (МЗЖ) 100%-ына дейін
+        инвестициялық портфельді басқарушыларға аудара алады; ең төменгі жеткіліктілік шегі енді аударымды шектемейді.
+        Міндетті зейнетақы жинақтарына (МЗЖ) қатысты; басқа жарна түрлері үшін дереккөзді тексеріңіз.
+    effective_from: "2026-09-07"
+    source_url: null
+    source_file: null            # TODO team: save the ENPF press release PDF to data/raw/legal/
+    source: "Team-stated; ENPF press release confirms the 100% extension (file to be added to data/raw/legal/)"
+    as_of: "2026-11-20"
+    applied: true                # no threshold logic anywhere; allocations up to 100%
+    verified: false
+    verified_by: null
+
+  - id: transfer_to_several_ipms
+    statement: "Savings can be transferred to one or several investment portfolio managers."
+    effective_from: null
+    source_url: null
+    source_file: null            # TODO team: save the ENPF instruction to data/raw/legal/
+    source: "Team-stated; to be confirmed with the ENPF instruction"
+    as_of: "2026-11-20"
+    applied: false               # used by the pension mix (phase C)
+    verified: false
+    verified_by: null
+
+  - id: one_year_before_next_change
+    statement: >-
+      A return to ENPF/NBK or a change of manager can be requested no earlier than 1 year after the transfer
+      (exact wording to be confirmed by the team).
+    effective_from: null
+    source_url: null
+    source_file: null
+    source: "Team-stated; CONFIRM BEFORE USE"
+    as_of: "2026-11-20"
+    applied: false               # mix: no monthly rebalancing; Rule Lab: >= 12 months or HYPOTHETICAL
+    verified: false
+    verified_by: null
+
+  - id: hgm_closed_to_new_transfers
+    statement: >-
+      Halyk Global Markets: ENPF does not accept new transfer applications since 01.01.2026;
+      the trust-management agreement is terminated from 2027.
+    effective_from: "2026-01-01"
+    source_url: null
+    source_file: "data/raw/registry/enpf_ipm_register_2026-11-20.png"
+    source: "ENPF register, red note (screenshot 2026-11-20)"
+    as_of: "2026-11-20"
+    applied: true                # eligibility: closed_to_new_transfers (config/ipm_registry.yaml)
+    verified: false
+    verified_by: null
+
+  - id: alatau_age_limits
+    statement: "Alatau City Invest: transfer allowed only for men under 60 and women under 58."
+    effective_from: null
+    source_url: null
+    source_file: "data/raw/registry/enpf_ipm_register_2026-11-20.png"
+    source: "ENPF register, red note (screenshot 2026-11-20)"
+    as_of: "2026-11-20"
+    applied: true
+    verified: false
+    verified_by: null
+
+  - id: tansar_age_limits
+    statement: "Tansar Capital: transfer allowed only for men under 60 and women under 58 (same as Alatau City Invest)."
+    effective_from: null
+    source_url: null
+    source_file: null
+    source: "Team statement 2026-11-20 (the red note is cut off in the screenshot)"
+    as_of: "2026-11-20"
+    applied: true
+    verified: false
+    verified_by: null

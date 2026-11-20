@@ -1,0 +1,10 @@
+{
+  "source": "ENPF JSC, invest.enpf.kz platform, public API",
+  "api_id": 5,
+  "manager": "Alatau City Invest",
+  "series": "Pension asset unit value, KZT, daily",
+  "file": "enpf_ue_ALATAU.json",
+  "url": "https://invest.enpf.kz/api/invest/getUEById?id=5",
+  "pulled_at": "2026-11-18T21:52:07",
+  "bytes": 107879
+}

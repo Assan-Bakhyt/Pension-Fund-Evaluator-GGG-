@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+/* Column design system (docs/brief/DESIGN.md). Light = the reference; dark = Midnight Ink inversion. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-canvas: var(--c-canvas);
+  --color-card: var(--c-card);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-ink-2: var(--c-ink-2);
+  --color-steel: var(--c-steel);
+  --color-fog: var(--c-fog);
+  --color-navy: var(--c-navy);
+  --color-navy-fg: var(--c-navy-fg);
+  --color-seafoam: var(--c-seafoam);
+  --color-seafoam-600: #44b48b;
+  --color-seafoam-400: #94efb7;
+  --color-orange: #ec652b;
+  --color-peach: #f2936b;
+  --color-subtle: var(--c-subtle);
+  --color-warn: var(--c-warn);
+  --color-bad: var(--c-bad);
+
+  --radius-ui: 8px;
+  --shadow-sm: rgba(18, 22, 30, 0.024) 0px 1px 4px 0px, rgba(18, 22, 30, 0.05) 0px 1px 0px 0px, rgba(18, 22, 30, 0.024) 0px 0px 0px 1px;
+  --shadow-btn: rgba(17, 26, 74, 0.1) 0px 1px 3px 0px, rgba(17, 26, 74, 0.05) 0px 1px 0px 0px, rgba(255, 255, 255, 0.5) 0px 1px 0px 0px inset;
+}
+
+:root {
+  --c-canvas: #f6f6f8;
+  --c-card: #ffffff;
+  --c-line: #e3e4e8;
+  --c-ink: #111a4a;        /* Indigo Navy: headings, primary text */
+  --c-ink-2: #3b3e47;      /* Slate Ink: body */
+  --c-steel: #6f727b;      /* Steel (#7c7f88) darkened 1 step to pass 4.5:1 on white */
+  --c-fog: #a9acb6;
+  --c-navy: #111a4a;
+  --c-navy-fg: #ffffff;
+  --c-seafoam: #167e6c;    /* Seafoam 700: KPI numbers, data */
+  --c-subtle: #f0f1f4;
+  --c-warn: #9a5b00;
+  --c-bad: #b3261e;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --c-canvas: #06121b;     /* from Midnight Ink #011821 */
+  --c-card: #0c1c28;
+  --c-line: #1f3343;
+  --c-ink: #e8ecf8;
+  --c-ink-2: #c3c8d4;
+  --c-steel: #97a0b0;
+  --c-fog: #5b6878;
+  --c-navy: #c9d3ff;
+  --c-navy-fg: #0c1c28;
+  --c-seafoam: #44b48b;    /* Seafoam 600 keeps contrast on dark */
+  --c-subtle: #102433;
+  --c-warn: #f0b45a;
+  --c-bad: #ff8a80;
+  color-scheme: dark;
+}
+
+html, body { background: var(--c-canvas); color: var(--c-ink-2); }
+body { margin: 0; font-family: var(--font-sans); font-feature-settings: "cv11" 1; -webkit-font-smoothing: antialiased; }
+
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+h1, h2, h3 { color: var(--c-ink); letter-spacing: -0.02em; }
+
+/* Theme switch: the new theme grows as a circle from the button (View Transitions API) */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 2; }
+
+html { scroll-behavior: smooth; }
+
+/* Page content rises in gently, one block after another */
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.page > * { animation: rise .42s cubic-bezier(.2,.7,.2,1) both; }
+.page > *:nth-child(2) { animation-delay: .05s; }
+.page > *:nth-child(3) { animation-delay: .10s; }
+.page > *:nth-child(4) { animation-delay: .15s; }
+.page > *:nth-child(5) { animation-delay: .20s; }
+.page > *:nth-child(n+6) { animation-delay: .25s; }
+.details-body { animation: rise .3s ease-out both; }
+
+/* Skeleton shimmer while the first numbers load */
+@keyframes shimmer { from { background-position: -400px 0; } to { background-position: 400px 0; } }
+.skeleton { background: linear-gradient(90deg, var(--c-subtle) 0%, var(--c-line) 50%, var(--c-subtle) 100%);
+            background-size: 800px 100%; animation: shimmer 1.4s linear infinite; }
+
+input[type="range"] { accent-color: var(--c-navy); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { transition: none !important; animation: none !important; }
+}
+
+input[type="range"] { accent-color: var(--c-navy); }
+:focus-visible { outline: 2px solid var(--c-seafoam); outline-offset: 2px; border-radius: 6px; }

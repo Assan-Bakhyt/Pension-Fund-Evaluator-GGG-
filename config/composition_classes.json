@@ -1,0 +1,35 @@
+{
+  "_about": "Maps every asset category reported by ENPF (invest.enpf.kz, getPortfolioByIdNew, field t49_03COL) to one display class. Every category in a raw file must be listed here, otherwise loading stops (no silent 'other'). Documented in DATA.md §8; decided in DECISIONS #22.",
+  "classes": [
+    {"id": "gov_kz", "label": "KZ government securities & NBK notes"},
+    {"id": "corp_kz", "label": "KZ corporate, bank & quasi-state bonds"},
+    {"id": "foreign_bonds", "label": "Foreign government, corporate & IFI bonds"},
+    {"id": "equity", "label": "Equities, depositary receipts & fund units (incl. foreign)"},
+    {"id": "repo_cash", "label": "Reverse repo & cash on investment accounts"},
+    {"id": "external", "label": "External management (NBK portfolio only)"},
+    {"id": "other", "label": "Other (structured notes, receivables, settlements)"}
+  ],
+  "map": {
+    "ГЦБ РК": "gov_kz",
+    "Ноты НБРК": "gov_kz",
+    "Депозиты НБРК": "gov_kz",
+    "ЦБ местных исполнительных органов РК": "gov_kz",
+    "Облигации квазигосударственных организаций РК": "corp_kz",
+    "Облигации БВУ": "corp_kz",
+    "Корпоративные облигации эмитентов РК": "corp_kz",
+    "ГЦБ иностранных государств": "foreign_bonds",
+    "Корпоративные облигации иностранных эмитентов": "foreign_bonds",
+    "Облигации МФО": "foreign_bonds",
+    "Акции и депозитарные расписки эмитентов РК": "equity",
+    "Акции и депозитарные расписки иностранных эмитентов": "equity",
+    "Паи ИФ": "equity",
+    "Операции обратное РЕПО": "repo_cash",
+    "Деньги на инвестиционных счетах": "repo_cash",
+    "Активы во внешнем управлении": "external",
+    "Активы развитых стран": "external",
+    "Активы развивающихся стран": "external",
+    "PPN": "other",
+    "Прочие активы (дебиторская задолженность)": "other",
+    "Обязательства к оплате по совершенным сделкам": "other"
+  }
+}

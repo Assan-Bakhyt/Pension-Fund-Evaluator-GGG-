@@ -1,11 +1,11 @@
 """
-core.py — CORE LAYER: every financial formula of the app, as pure functions.
+pfe/core/metrics.py — CORE LAYER (was core.py in GA1): every financial formula, as pure functions.
 
 Rules (from the assignment brief):
   * no internet, no file reading, no Streamlit here;
   * input  = pandas Series / numbers (monthly data, decimals: 0.01 = 1%);
   * output = numbers or Series.
-app.py only CALLS these functions; it never does arithmetic on returns itself.
+The screens (app.py, pages/) only CALL these functions; they never do arithmetic on returns.
 
 Conventions follow the QIM course slides (see annex/QIM_hand_calculations.xlsx, README sheet):
   monthly returns, sample SD (n-1), annualise volatility with sqrt(12),
@@ -322,3 +322,65 @@ def align_window(series: dict, start=None, end=None):
     complete = frame.dropna()
     dropped = [str(p) for p in frame.index.difference(complete.index)]
     return complete, dropped
+
+
+# =====================================================================
+# 10. Risk in plain words (GA2, instructor feedback F4)
+# =====================================================================
+
+def recovery_months(r: pd.Series):
+    """
+    Months from the bottom of the deepest fall until wealth is back at the previous high.
+    None if it has not recovered by the end of the series; 0 if there was no fall.
+    """
+    dd = drawdown_series(r)
+    if dd.min() >= 0:
+        return 0
+    bottom = int(np.argmin(dd.to_numpy()))
+    after = dd.to_numpy()[bottom + 1:]
+    back = np.nonzero(after >= -1e-12)[0]
+    return int(back[0] + 1) if len(back) else None
+
+
+def rolling_return(r: pd.Series, months: int = 12) -> pd.Series:
+    """Compounded return over the last `months` months, at every month that has a full window."""
+    return (1 + r).rolling(months).apply(np.prod, raw=True).dropna() - 1
+
+
+def rolling_vol(r: pd.Series, months: int = 12) -> pd.Series:
+    """Annualised volatility (sample SD x sqrt(12)) over the last `months` months."""
+    return (r.rolling(months).std(ddof=1) * math.sqrt(MONTHS_PER_YEAR)).dropna()
+
+
+def worst_month(r: pd.Series) -> float:
+    """The lowest monthly return."""
+    return float(r.min())
+
+
+def historical_var(r: pd.Series, level: float = 0.05) -> float:
+    """Historical VaR as a return: the `level` quantile of monthly returns (linear interpolation, numpy default).
+    E.g. -0.012 means: in 1 month out of 20 the return was -1.2% or worse."""
+    return float(np.quantile(r.to_numpy(), level))
+
+
+def historical_cvar(r: pd.Series, level: float = 0.05) -> float:
+    """Average of the monthly returns at or below the historical VaR."""
+    v = historical_var(r, level)
+    return float(r[r <= v].mean())
+
+
+def calendar_year_returns(r: pd.Series) -> pd.DataFrame:
+    """Compounded return per calendar year, with the number of months it covers (partial years flagged)."""
+    years = r.index.year
+    out = pd.DataFrame({"return": (1 + r).groupby(years).prod() - 1,
+                        "months": r.groupby(years).size()})
+    out.index.name = "year"
+    return out
+
+
+def risk_level(annual_volatility: float, bands) -> str:
+    """Plain-language risk level: the first band whose upper bound is above the volatility."""
+    for upper, label in bands:
+        if upper is None or annual_volatility < upper:
+            return label
+    return bands[-1][1]

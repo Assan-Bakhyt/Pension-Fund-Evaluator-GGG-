@@ -1,308 +1,314 @@
 """
-app.py — SCREEN LAYER (Streamlit).  Run:  streamlit run app.py
+app.py — the product, one command:  python app.py   ->  http://127.0.0.1:8000
 
-Rule from the brief: NO calculations here. Every number on screen comes from a
-function in core.py; data comes from data.py. This file only picks inputs,
-calls functions, formats text and draws.
+Serves the compiled React frontend (frontend/dist/, committed — no Node.js needed to run) and a JSON
+API. Rule from the brief: NO calculations here. Every number comes from pfe.core (views, evidence,
+forecast, eligibility) on the fixed data snapshot in data/raw/ (no download at start; update with
+`python scripts/fetch_data.py`). Managers, colours and legal status come from config/ipm_registry.yaml
+(product v3). The Rule Lab payload is built by the same function that writes evidence/.
 """
 
-import pandas as pd
-import plotly.graph_objects as go
-import streamlit as st
+import argparse
+import functools
+import hashlib
+import json
+import webbrowser
+from datetime import date
 
-import core
-import data
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
-st.set_page_config(page_title="Should I move my pension savings?", layout="wide")
+from pfe import config
+from pfe.core import eligibility as elig
+from pfe.core import views
+from pfe.core import rule as rule_module
+from pfe.data import enpf, registry, trials
+from pfe.data.rulelab import build_rule_lab
 
-# ---------------------------------------------------------------------
-# Look: fonts, colours, spacing (CSS only — no numbers about money here)
-# ---------------------------------------------------------------------
-INK, MUTED, LINE, PANEL = "#14304A", "#5B6B7C", "#DCE3EA", "#F2F6F9"
-MANAGER, ENPF, DEPOSIT = "#2a78d6", "#eb6834", "#1baf7a"   # validated palette (colour-blind safe)
-GOOD, BAD, UNSURE = "#1E7D4B", "#B23A2A", "#9A6A00"
+DIST = config.ROOT / "frontend" / "dist"
+BOOT = {"block": config.BOOTSTRAP_BLOCK, "draws": config.BOOTSTRAP_DRAWS,
+        "seed": config.BOOTSTRAP_SEED, "level": config.CONFIDENCE}
+if registry.benchmark_key() != config.BENCHMARK:
+    raise RuntimeError("config/ipm_registry.yaml: the benchmark's data_key must equal config.BENCHMARK")
 
-st.markdown(f"""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@500;700&display=swap');
-html, body, [class*="css"], .stMarkdown, p, li, label {{ font-family: 'Golos Text', sans-serif; color: {INK}; }}
-.block-container {{ max-width: 1080px; padding-top: 2.2rem; }}
-h1, h2, h3 {{ font-family: 'Golos Text', sans-serif; color: {INK}; letter-spacing: -0.01em; }}
-h1 {{ font-weight: 600; font-size: 2.1rem; margin-bottom: .2rem; }}
-h2 {{ font-weight: 600; font-size: 1.35rem; margin-top: 2.4rem; }}
-.lead {{ font-size: 1.08rem; color: {MUTED}; max-width: 62ch; line-height: 1.55; }}
-.story {{ border-left: 4px solid {MANAGER}; padding: .2rem 0 .2rem 1.2rem; margin: 1.6rem 0 .4rem; }}
-.story .if {{ font-size: 1.05rem; color: {MUTED}; }}
-.story .amount {{ font-family: 'Unbounded', sans-serif; font-weight: 700; font-size: 2.6rem;
-                  color: {INK}; line-height: 1.15; margin: .35rem 0; }}
-.story .then {{ font-size: 1.05rem; line-height: 1.6; max-width: 66ch; }}
-.verdicts {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin-top: 1rem;
-             border-top: 1px solid {LINE}; }}
-.v {{ padding: 1.1rem 1.2rem 1.2rem 0; border-bottom: 1px solid {LINE}; }}
-.v:nth-child(odd) {{ border-right: 1px solid {LINE}; }}
-.v:nth-child(even) {{ padding-left: 1.4rem; }}
-.v .q {{ font-size: .95rem; color: {MUTED}; margin-bottom: .35rem; }}
-.v .a {{ font-family: 'Unbounded', sans-serif; font-weight: 500; font-size: 1.35rem; margin-bottom: .35rem; }}
-.v .why {{ font-size: .95rem; line-height: 1.5; }}
-.v.main {{ background: {PANEL}; padding-left: 1.2rem; }}
-.badge {{ font-size: .78rem; color: {MUTED}; border: 1px solid {LINE}; border-radius: 999px;
-          padding: .1rem .55rem; margin-left: .4rem; vertical-align: middle; white-space: nowrap; }}
-.note {{ font-size: .9rem; color: {MUTED}; line-height: 1.5; max-width: 70ch; }}
-.offline {{ background: #FFF4D6; border-left: 4px solid {UNSURE}; padding: .7rem 1rem; margin: 1rem 0; }}
-@media (max-width: 760px) {{
-  .verdicts {{ grid-template-columns: 1fr; }}
-  .v:nth-child(odd) {{ border-right: none; }}
-  .v:nth-child(even) {{ padding-left: 0; }}
-  .story .amount {{ font-size: 2rem; }}
-}}
-</style>
-""", unsafe_allow_html=True)
+app = FastAPI(title="Pension Fund Evaluator", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 
-def tenge(v):
-    return f"{v:,.0f}\u00a0₸".replace(",", "\u00a0")       # non-breaking spaces: the number never splits
+def managers() -> list[str]:
+    return registry.manager_keys()
 
 
-def pct(v, digits=1):
-    return f"{v:.{digits}%}"
-
-
-def month(p):
-    return p.strftime("%B %Y")
+def labels() -> dict:
+    return registry.labels()
 
 
 # ---------------------------------------------------------------------
-# Data (downloaded once per session; falls back to saved files offline)
+# Snapshot (cached per data/raw/ signature: a refresh is picked up without a restart)
 # ---------------------------------------------------------------------
-@st.cache_data(show_spinner="Loading ENPF, inflation and deposit data…")
-def load(refresh: bool):
-    return data.build_monthly_dataset(refresh=refresh)
+
+@functools.lru_cache(maxsize=2)
+def _snapshot(signature: tuple):
+    frame, infos, join = enpf.build_monthly_dataset()
+    return frame, infos, join, enpf.load_composition()
 
 
-CHOICES = ["BCC", "ALATAU", "CENTRAS", "HGM", "HF"]       # Tansar Capital excluded: history only from April 2026
-LABELS = {k: data.MANAGERS[k]["label"] for k in data.MANAGERS}
-LABELS["NBRK"] = "ENPF (National Bank)"
+def snapshot():
+    return _snapshot(enpf.snapshot_signature())
 
-with st.sidebar:
-    st.markdown("### Your choices")
-    refresh = st.toggle("Get the latest data from ENPF", value=True,
-                        help="Turn off to use the data already saved on this computer.")
 
-frame, infos, join = load(refresh)
-manager_infos = [i for i in infos if i["key"] in data.MANAGERS]
-offline = any(i["used_saved_file"] for i in manager_infos)
+def _preset(window: str):
+    if window not in config.WINDOW_PRESETS:
+        raise HTTPException(400, f"window must be one of {list(config.WINDOW_PRESETS)}")
+    return config.WINDOW_PRESETS[window]
 
-with st.sidebar:
-    key = st.selectbox("Private manager to compare", CHOICES, format_func=lambda k: LABELS[k])
-    amount = st.number_input("Your savings, ₸", min_value=10_000, value=1_000_000, step=100_000)
 
-series = {
-    "r": core.returns(frame[key].dropna()),
-    "b": core.returns(frame["NBRK"].dropna()),
-    "rf": core.monthly_rf(frame["deposit_rate_pct"].dropna()),
-    "pi": core.inflation(frame["cpi_mom_index"].dropna()),
-}
-full, _ = core.align_window(series)
-months = [str(p) for p in full.index]
+def _manager(key: str) -> str:
+    if key not in managers():
+        raise HTTPException(400, f"manager must be one of {managers()}")
+    return key
 
-with st.sidebar:
-    start, end = st.select_slider("Period", options=months, value=(months[0], months[-1]))
-    share = st.select_slider("Share to move to the manager", value=0.5, format_func=lambda v: f"{v:.0%}",
-                             options=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
-    st.caption("Past results only. Not a forecast and not investment advice.")
 
-win, dropped = core.align_window(series, start=start, end=end)
-r, b, rf, pi = win["r"], win["b"], win["rf"], win["pi"]
-s = core.saver_summary(r, b, rf, pi, amount)
-first, last = win.index[0], win.index[-1]
-name = LABELS[key]
+def _keys(keys: str | None) -> tuple | None:
+    """Comma-separated ticked funds (benchmark allowed) -> tuple in register order; None = not given."""
+    if keys is None:
+        return None
+    asked = [k for k in keys.split(",") if k]
+    allowed = [config.BENCHMARK] + managers()
+    bad = [k for k in asked if k not in allowed]
+    if bad:
+        raise HTTPException(400, f"unknown fund(s) {bad}; allowed: {allowed}")
+    return tuple(k for k in allowed if k in asked)
 
-# ---------------------------------------------------------------------
-# Title and the story
-# ---------------------------------------------------------------------
-st.markdown("# Should I move my pension savings?")
-st.markdown(f"<p class='lead'>Since 2021 you can move your ENPF savings to a private manager. "
-            f"Here is what really happened to the money — after rising prices — compared with leaving it "
-            f"in ENPF or putting it in an ordinary tenge bank deposit.</p>", unsafe_allow_html=True)
 
-if offline:
-    st.markdown(f"<div class='offline'><b>You are offline.</b> Showing data saved on "
-                f"{manager_infos[0]['pull_date']}. Turn the internet on to get newer numbers.</div>",
-                unsafe_allow_html=True)
+def _common(fn, *args):
+    try:
+        return fn(*args)
+    except ValueError as e:                     # e.g. the ticked funds share no month
+        raise HTTPException(400, str(e))
 
-more_enpf = "more" if s["more_than_enpf"] else "less"
-more_dep = "more" if s["more_than_deposit"] else "less"
-st.markdown(f"""
-<div class='story'>
-  <div class='if'>If you had put {tenge(amount)} with {name} at the start of {month(first)},
-  by the end of {month(last)} you would have</div>
-  <div class='amount'>{tenge(s['final']['manager'])}</div>
-  <div class='then'>That is <b>{tenge(s['gap_enpf_kzt'])} {more_enpf}</b> than leaving it in ENPF and
-  <b>{tenge(s['gap_deposit_kzt'])} {more_dep}</b> than a tenge bank deposit.
-  Prices rose so much that you needed <b>{tenge(s['final']['prices'])}</b> just to buy what
-  {tenge(amount)} bought at the start.</div>
-</div>
-""", unsafe_allow_html=True)
 
-# Bars: what the same money became
-bars = pd.DataFrame({
-    "option": [name, "ENPF (National Bank)", "Tenge bank deposit", "Needed to keep up with prices"],
-    "value": [s["final"]["manager"], s["final"]["enpf"], s["final"]["deposit"], s["final"]["prices"]],
-    "colour": [MANAGER, ENPF, DEPOSIT, "#FFFFFF"],
-    "pattern": ["", "", "", "/"],
-})
-fig = go.Figure(go.Bar(
-    x=bars["value"], y=bars["option"], orientation="h",
-    marker=dict(color=bars["colour"], line=dict(color=[MANAGER, ENPF, DEPOSIT, INK], width=1.5),
-                pattern=dict(shape=bars["pattern"], fgcolor=INK, size=6)),
-    text=[tenge(v) for v in bars["value"]], textposition="outside", cliponaxis=False,
-    textfont=dict(family="Unbounded", size=13, color=INK),
-    hovertemplate="%{y}: %{text}<extra></extra>"))
-fig.update_layout(height=230, margin=dict(l=10, r=120, t=10, b=10), plot_bgcolor="white", paper_bgcolor="white",
-                  font=dict(family="Golos Text", color=INK, size=13), bargap=0.35, showlegend=False,
-                  xaxis=dict(visible=False), yaxis=dict(autorange="reversed", ticks="", showline=False))
-st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+@functools.lru_cache(maxsize=64)
+def _overview(sig, manager, keys, window, mode, amount):
+    frame, *_ = _snapshot(sig)
+    compared = managers() if keys is None else [k for k in keys if k != config.BENCHMARK]
+    return views.overview(frame, manager, compared, config.BENCHMARK, _preset(window), mode, amount,
+                          enpf.CPI_COL, enpf.RF_COL, BOOT, selected=None if keys is None else list(keys))
+
+
+@functools.lru_cache(maxsize=64)
+def _risk(sig, manager, keys, window, amount):
+    frame, *_ = _snapshot(sig)
+    return views.risk(frame, manager, config.BENCHMARK, _preset(window), amount, enpf.CPI_COL, enpf.RF_COL,
+                      config.RISK_LEVELS, keys=None if keys is None else list(keys))
+
+
+@functools.lru_cache(maxsize=128)
+def _split(sig, manager, keys, window, amount, share):
+    frame, *_ = _snapshot(sig)
+    return views.split(frame, manager, config.BENCHMARK, _preset(window), amount, share, enpf.CPI_COL, enpf.RF_COL,
+                       keys=None if keys is None else list(keys))
+
+
+def _with_focus(manager: str | None, keys: tuple | None) -> tuple | None:
+    """The headline manager is always part of the compared set."""
+    if keys is not None and manager is not None and manager not in keys:
+        raise HTTPException(400, "manager must be one of the ticked funds (keys)")
+    return keys
+
 
 # ---------------------------------------------------------------------
-# Four plain verdicts
+# API
 # ---------------------------------------------------------------------
-st.markdown("## The short answer")
+
+def _entities(frame) -> list[dict]:
+    rets = views.monthly_returns(frame, [config.BENCHMARK] + managers(), enpf.CPI_COL, enpf.RF_COL)
+    cov = views.coverage(rets, [config.BENCHMARK] + managers())
+    keep = ("id", "data_key", "display_name", "kind", "colour", "colour_dark", "line_width", "portfolio_type", "logo",
+            "custodian", "transfer_status", "status_since", "status_note", "status_note_i18n", "status_severity",
+            "source", "as_of", "verified", "notes")
+    out = []
+    for e in registry.entities():
+        c = cov.get(e["data_key"])
+        out.append({**{k: e.get(k) for k in keep}, "coverage": c,
+                    "default_selected": e["kind"] == "benchmark"})   # only ENPF/NBK ticked at start
+    return out
 
 
-def verdict(question, yes, answer_yes, answer_no, why, main=False):
-    colour = GOOD if yes else BAD
-    word = answer_yes if yes else answer_no
-    return (f"<div class='v{' main' if main else ''}'><div class='q'>{question}</div>"
-            f"<div class='a' style='color:{colour}'>{'✓' if yes else '✗'} {word}</div>"
-            f"<div class='why'>{why}</div></div>")
+@app.get("/api/meta")
+def meta():
+    frame, infos, join, comp = snapshot()
+    reg, rules = registry.load_registry(), registry.load_rules()
+    n_trials = len(trials.load_trials())
+    sig = hashlib.sha1(repr(enpf.snapshot_signature()).encode()).hexdigest()[:10]
+    rets = views.monthly_returns(frame, [config.BENCHMARK], enpf.CPI_COL, enpf.RF_COL)
+    window_dates = {}
+    for name, months in config.WINDOW_PRESETS.items():
+        start, end = views.window_bounds(rets, config.BENCHMARK, months)
+        window_dates[name] = {"start": str(start), "end": str(end)}
+    names = labels()
+    return {
+        "managers": [{"key": k, "label": names[k]} for k in managers()],
+        "benchmark": {"key": config.BENCHMARK, "label": names[config.BENCHMARK]},
+        "entities": _entities(frame),
+        "registry": {"as_of": reg["registry_as_of"], "source": reg["registry_source"],
+                     "scenario_colour": reg["scenario_colour"], "scenario_colour_dark": reg["scenario_colour_dark"],
+                     "scenario_line_width": reg.get("scenario_line_width", 3)},
+        "transfer_rule": registry.fact("transfer_up_to_100pct", rules),
+        "windows": list(config.WINDOW_PRESETS), "default_window": config.DEFAULT_WINDOW, "window_dates": window_dates,
+        "as_of": join["common_last_month"], "pull_dates": sorted({i["pull_date"] for i in infos}),
+        "trials": n_trials, "rule_defined": rule_module.RULE_DEFINED, "snapshot": sig,
+        "offline": True, "confidence": config.CONFIDENCE,
+        "forecast_limits": {"min_age": config.FORECAST["min_age"], "max_retire_age": config.FORECAST["max_retire_age"]},
+        "sources": [{k: i.get(k) for k in ("key", "label", "source", "file", "pull_date", "first_month",
+                                            "last_month", "first_date", "last_date", "rows")} for i in infos],
+        "join": join,
+    }
 
 
-grew = "grew" if s["beat_prices"] else "shrank"
-v1 = verdict("Did the savings beat rising prices?", s["beat_prices"], "Yes", "No",
-             f"After inflation the money {grew} by {pct(s['real_abs']['manager'])} a year. "
-             f"In ENPF it {'grew' if s['grew']['enpf'] else 'shrank'} by {pct(s['real_abs']['enpf'])} a year.")
-v2 = verdict("Was it better than ENPF for the same risk?", s["beat_enpf_same_risk"], "Yes", "No",
-             f"Taking the same ups and downs as ENPF, {name} would have earned "
-             f"<b>{s['m2']:+.2%} a year</b> compared with ENPF. "
-             f"<span class='badge'>main number · M²</span>", main=True)
-v3 = verdict("Was it better than a bank deposit?", s["beat_deposit"], "Yes", "No",
-             f"A tenge deposit {'grew' if s['grew']['deposit'] else 'shrank'} by "
-             f"{pct(s['real_abs']['deposit'])} a year after inflation, with no ups and downs at all.")
-gap_text = ("large enough to be unlikely to be pure luck." if s["reliable"] else
-            "small compared with normal month-to-month swings, so it could be luck. "
-            "A few more years of data could change the ranking.")
-reliable_why = (f"With {s['months']} months of history the difference from ENPF is {gap_text} "
-                f"<span class='badge'>t = {s['t']:.2f}, need about 2</span>")
-v4 = (f"<div class='v'><div class='q'>Can we trust the difference from ENPF?</div>"
-      f"<div class='a' style='color:{GOOD if s['reliable'] else UNSURE}'>"
-      f"{'✓ Fairly' if s['reliable'] else '≈ Not yet'}</div><div class='why'>{reliable_why}</div></div>")
-st.markdown(f"<div class='verdicts'>{v2}{v1}{v3}{v4}</div>", unsafe_allow_html=True)
+@app.get("/api/eligibility")
+def eligibility(age: int | None = Query(None, ge=18, le=100),
+                sex: str = Query("unspecified", pattern="^(male|female|unspecified)$"),
+                on_date: date | None = None):
+    """Who can transfer where (product v3 §3). on_date defaults to today (F6: look from now)."""
+    frame, *_ = snapshot()
+    with_data = {k for k in [config.BENCHMARK] + managers() if k in frame and frame[k].notna().sum() > 1}
+    return elig.eligibility_all(registry.entities(), age, sex, on_date or date.today(), with_data)
+
+
+@app.get("/api/overview")
+def overview(manager: str | None = None, keys: str | None = None, window: str = config.DEFAULT_WINDOW,
+             mode: str = Query("nominal", pattern="^(nominal|real)$"), amount: float = Query(1_000_000, gt=0)):
+    """`keys`: ticked funds (comma-separated) -> one common window; omitted -> GA1 view of every manager."""
+    m = None if manager is None else _manager(manager)
+    if m is None and keys is None:
+        m = managers()[0]
+    ks = _with_focus(m, _keys(keys))
+    return _common(_overview, enpf.snapshot_signature(), m, ks, window, mode, float(amount))
+
+
+@app.get("/api/risk")
+def risk(manager: str = "BCC", keys: str | None = None, window: str = config.DEFAULT_WINDOW,
+         amount: float = Query(1_000_000, gt=0)):
+    m = _manager(manager)
+    return _common(_risk, enpf.snapshot_signature(), m, _with_focus(m, _keys(keys)), window, float(amount))
+
+
+@app.get("/api/composition")
+def composition():
+    *_, comp = snapshot()
+    return views.composition(comp, enpf.composition_map(), labels())
+
+
+@app.get("/api/split")
+def split(manager: str = "BCC", keys: str | None = None, window: str = config.DEFAULT_WINDOW,
+          amount: float = Query(1_000_000, gt=0), share: float = Query(0.5, ge=0, le=1)):
+    m = _manager(manager)
+    return _common(_split, enpf.snapshot_signature(), m, _with_focus(m, _keys(keys)), window, float(amount), float(share))
+
+
+class MixIn(BaseModel):
+    weights_pct: dict[str, float] = Field(default_factory=dict)  # private manager -> % of savings (0–100)
+    keys: list[str] = Field(default_factory=list)                # ticked funds (common window, presets)
+    window: str = config.DEFAULT_WINDOW
+    amount: float = Field(1_000_000, gt=0)
+    rebalance: str = Field("none", pattern="^(none|annual)$")
+    age: int | None = Field(None, ge=18, le=100)
+    sex: str = Field("unspecified", pattern="^(male|female|unspecified)$")
+
+
+@app.post("/api/mix")
+def mix(inp: MixIn):
+    """The saver's pension mix (product v3 §5): HYPOTHETICAL historical simulation, ENPF/NBK gets the rest."""
+    frame, *_ = snapshot()
+    keys = list(_keys(",".join(inp.keys)) or ())
+    unknown = [k for k in inp.weights_pct if k not in managers()]
+    if unknown:
+        raise HTTPException(400, f"weights only for private managers {managers()}; got {unknown}")
+    el = eligibility(inp.age, inp.sex, None)["statuses"]
+    locked = frozenset(k for k, s in el.items() if not s["allocatable"])
+    available = [k for k in keys if el[k]["status"] == "available"]
+    from pfe.core.mix import MixError
+    try:
+        res = views.mix(frame, inp.weights_pct, keys, config.BENCHMARK, _preset(inp.window), inp.amount, enpf.CPI_COL,
+                        enpf.RF_COL, BOOT, inp.rebalance, locked, available, config.MIX_EXAMPLE)
+    except MixError as e:
+        raise HTTPException(422, {"code": e.code, "message": str(e)})
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    res["one_year_rule"] = registry.fact("one_year_before_next_change")
+    res["several_ipms_rule"] = registry.fact("transfer_to_several_ipms")
+    return res
+
+
+class ForecastIn(BaseModel):
+    manager: str = "BCC"
+    age: int = Field(35, ge=config.FORECAST["min_age"], le=config.FORECAST["max_retire_age"] - 1)
+    retire_age: int = Field(63, ge=config.FORECAST["min_age"] + 1, le=config.FORECAST["max_retire_age"])
+    balance: float = Field(3_000_000, ge=0)
+    salary: float = Field(400_000, ge=0)
+    contribution_rate: float = Field(config.FORECAST["opv_rate"], ge=0, le=0.5)
+    share: float = Field(0.5, ge=0, le=1)
+
+
+@app.post("/api/forecast")
+def forecast(inp: ForecastIn):
+    if inp.retire_age <= inp.age:
+        raise HTTPException(400, "retirement age must be above the current age")
+    frame, *_ = snapshot()
+    res = views.forecast(frame, _manager(inp.manager), config.BENCHMARK, enpf.CPI_COL, enpf.RF_COL,
+                         inp.model_dump(exclude={"manager"}), config.FORECAST)
+    res["transfer_rule"] = registry.fact("transfer_up_to_100pct")
+    return res
+
+
+@app.get("/api/rulelab")
+def rulelab():
+    return build_rule_lab()          # the same function writes evidence/rule_lab.json
+
+
+@app.get("/api/trials")
+def trials_table():
+    df = trials.load_trials()
+    return {"columns": list(df.columns), "rows": json.loads(df.to_json(orient="records"))}
+
 
 # ---------------------------------------------------------------------
-# How the money moved month by month
+# Frontend (single-page app)
 # ---------------------------------------------------------------------
-st.markdown(f"## How {tenge(amount)} moved, month by month")
-paths = {
-    name: (core.wealth_path(r, amount), MANAGER, "solid"),
-    "ENPF": (core.wealth_path(b, amount), ENPF, "solid"),
-    "Bank deposit": (core.wealth_path(rf, amount), DEPOSIT, "solid"),
-    "Prices": (core.wealth_path(pi, amount), INK, "dash"),
-}
-fig2 = go.Figure()
-for label, (path, colour, dash) in paths.items():
-    x = path.index.to_timestamp(how="end")
-    fig2.add_trace(go.Scatter(x=x, y=path.values, name=label, mode="lines",
-                              line=dict(color=colour, width=2.4 if label == name else 2, dash=dash),
-                              hovertemplate=f"{label}: %{{y:,.0f}} ₸<extra></extra>"))
-    fig2.add_annotation(x=x[-1], y=path.values[-1], text=label, showarrow=False, xanchor="left", xshift=8,
-                        font=dict(color=colour, size=12))
-fig2.update_layout(height=380, margin=dict(l=10, r=130, t=10, b=10), hovermode="x unified",
-                   plot_bgcolor="white", paper_bgcolor="white", font=dict(family="Golos Text", color=INK),
-                   legend=dict(orientation="h", y=-0.15),
-                   yaxis=dict(gridcolor="#EEF2F5", tickformat=",.0f", ticksuffix=" ₸"),
-                   xaxis=dict(showgrid=False))
-st.plotly_chart(fig2, use_container_width=True, config={"displayModeBar": False})
 
-wf, wf_enpf = core.worst_fall(r), core.worst_fall(b)
-since = "the start" if wf["peak_month"] is None else month(wf["peak_month"])
-st.markdown(f"<p class='note'><b>The roughest patch:</b> from {since} to {month(wf['bottom_month'])} "
-            f"the savings with {name} fell by {pct(wf['fall'])} from their earlier high. "
-            f"In ENPF the worst fall was {pct(wf_enpf['fall'])}. A bank deposit never falls.</p>",
-            unsafe_allow_html=True)
+if (DIST / "assets").exists():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
-# ---------------------------------------------------------------------
-# Moving only part of the savings
-# ---------------------------------------------------------------------
-st.markdown("## What if you move only part?")
-sp = core.split_transfer(r, b, share, amount)
-st.markdown(f"<p class='note' style='color:{INK}'>Move <b>{share:.0%}</b> to {name} once and keep the rest in "
-            f"ENPF: by {month(last)} you would have <b>{tenge(sp['one_off_kzt'])}</b>. "
-            f"Splitting also makes the ride smoother — yearly ups and downs of {pct(sp['vol_mix'])} instead of "
-            f"{pct(sp['vol_average'])} on average for the two parts, because they do not always move together.</p>"
-            f"<p class='note'>Change the share in the panel on the left. If you instead reset the split back to "
-            f"{share:.0%} every month, you would end with {tenge(sp['rebalanced_kzt'])}.</p>",
-            unsafe_allow_html=True)
 
-# ---------------------------------------------------------------------
-# For specialists: all course measures (each is covered by a test)
-# ---------------------------------------------------------------------
-with st.expander("For specialists: all the numbers"):
-    def row(ret):
-        x = core.excess(ret, rf)
-        sr = core.sharpe(x)
-        return {
-            "Return per year (CAGR)": pct(core.cagr(ret), 2),
-            "Real return per year": f"{core.cagr(core.real_returns(ret, pi)):+.2%}",
-            "Volatility per year": pct(core.annual_vol(ret), 2),
-            "Maximum drawdown": pct(core.max_drawdown(ret), 2),
-            "Sharpe vs deposit ± SE": f"{sr:+.2f} ± {core.sharpe_se(sr, len(ret)):.2f}",
-            "Sortino": f"{core.sortino(x):+.2f}",
-            "Months beating the deposit": pct(core.hit_rate(x), 0),
-            "Lag-1 autocorrelation": f"{core.autocorr_lag1(ret):+.2f}",
-        }
-    st.dataframe(pd.DataFrame({name: row(r), "ENPF (National Bank)": row(b)}), use_container_width=True)
-    reg = core.beta_alpha_r2(core.excess(r, rf), core.excess(b, rf))
-    ir = core.information_ratio(r, b)
-    st.markdown(
-        f"**Versus ENPF:** M² {s['m2']:+.2%} per year · beta {reg['beta']:.2f} "
-        f"(95% CI {reg['ci_low']:.2f} – {reg['ci_high']:.2f}) · alpha {reg['alpha_annual']:+.2%} per year · "
-        f"R² {reg['r2']:.2f} · correlation {core.correlation(r, b):.2f} · tracking error "
-        f"{core.tracking_error(r, b):.2%} · information ratio {'n/a' if ir is None else f'{ir:.2f}'} · "
-        f"t-stat {s['t']:.2f}.  \n**Split {share:.0%}:** one-off (buy-and-hold) {tenge(sp['one_off_kzt'])}, "
-        f"monthly rebalancing {tenge(sp['rebalanced_kzt'])}, diversification benefit {pct(sp['benefit'], 2)} "
-        f"of volatility.")
-    st.caption("M² = Sharpe of the manager × ENPF's volatility + deposit rate − ENPF return (all per year). "
-               "Sharpe uses the deposit rate as the risk-free rate. Formulas: core.py; checks: annex Excel and tests.")
+@app.get("/{path:path}", include_in_schema=False)
+def spa(path: str):
+    if path.startswith("api/"):
+        raise HTTPException(404)
+    root = DIST.resolve()
+    f = (DIST / path).resolve()
+    # Serve only files inside frontend/dist/ (no "../" or encoded "%2f" escapes — code review 2026-11-20)
+    if path and f.is_file() and f.is_relative_to(root):
+        return FileResponse(f)
+    index = DIST / "index.html"
+    if not index.exists():
+        return JSONResponse({"error": "frontend/dist/ is missing: run `npm run build` in frontend/"}, status_code=500)
+    return FileResponse(index)
 
-# ---------------------------------------------------------------------
-# Honesty panel
-# ---------------------------------------------------------------------
-with st.expander("Where the numbers come from and what they cannot tell you", expanded=True):
-    rows = []
-    for i in infos:
-        if i["key"] in data.MANAGERS and i["key"] not in (key, "NBRK"):
-            continue
-        rows.append({
-            "Data": LABELS.get(i["key"], i["label"]),
-            "Source": i.get("source", "ENPF JSC, invest.enpf.kz public API"),
-            "File": i["file"],
-            "Pulled on": i["pull_date"],
-            "How loaded": ("saved file (offline)" if i.get("used_saved_file") else "downloaded now")
-                          if "used_saved_file" in i else "file downloaded by hand",
-        })
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-    placeholder = next(i["placeholder_rows_dropped"] for i in manager_infos if i["key"] == key)
-    st.markdown(f"""
-- **Currency and frequency:** everything in tenge (KZT), monthly. A month's value is the ENPF unit value on the
-  1st day of the next month.
-- **Adjusted or not:** ENPF unit values are already after the managers' fees; nothing else to adjust.
-  The deposit is the average rate banks paid on new tenge term deposits of individuals each month
-  (National Bank), not the result of one specific deposit.
-- **Period:** {month(first)} – {month(last)} ({s['months']} months). Months dropped because a series was
-  missing: {", ".join(dropped) if dropped else "none"}.
-- **Data problems we fixed:** before its first client money arrived, the ENPF data shows a placeholder value
-  of 100 ({placeholder} daily rows removed for {name}). Inflation for 2021 was typed in by hand from two official
-  Bureau of National Statistics press releases (see DATA.md).
-- **Survivorship:** only managers that exist today are shown; managers that closed (e.g. Jusan Invest) are not.
-- **Historical, not a forecast, not investment advice.**
-""")
+
+def main():
+    import uvicorn
+    p = argparse.ArgumentParser(description="Pension Fund Evaluator")
+    p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--no-browser", action="store_true")
+    args = p.parse_args()
+    url = f"http://127.0.0.1:{args.port}"
+    print(f"Pension Fund Evaluator: {url}  (offline, data snapshot in data/raw/; Ctrl+C to stop)")
+    if not args.no_browser:
+        webbrowser.open(url)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()
