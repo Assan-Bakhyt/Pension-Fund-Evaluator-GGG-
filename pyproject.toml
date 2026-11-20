@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pfe"
+version = "0.2.0"
+description = "Pension Fund Evaluator — QIM GA1 product + GA2 Rule Lab"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+where = ["src"]

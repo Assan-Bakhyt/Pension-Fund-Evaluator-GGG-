@@ -1,0 +1,111 @@
+{
+  "status": "rule_not_defined",
+  "rule_card": {
+    "R1": {
+      "title": "Question",
+      "text": "",
+      "red": false
+    },
+    "R2": {
+      "title": "Universe and data (source, frequency, dates, price type)",
+      "text": "",
+      "red": false
+    },
+    "R3": {
+      "title": "Signal (formula at close of t)",
+      "text": "",
+      "red": true
+    },
+    "R4": {
+      "title": "Position held in t + 1 for each signal value, including the \"out\" position",
+      "text": "",
+      "red": true
+    },
+    "R5": {
+      "title": "Timing (information → decision → return)",
+      "text": "",
+      "red": true
+    },
+    "R6": {
+      "title": "Benchmark and why",
+      "text": "",
+      "red": false
+    },
+    "R7": {
+      "title": "Parameters and ranges allowed",
+      "text": "",
+      "red": false
+    },
+    "R8": {
+      "title": "When we drop the rule (decided now)",
+      "text": "",
+      "red": true
+    }
+  },
+  "result_card": {
+    "written": false,
+    "lines": []
+  },
+  "cost_levels": [
+    0.0,
+    0.0025,
+    0.005,
+    0.01
+  ],
+  "test_locked": true,
+  "evidence": {
+    "E1": {
+      "title": "Headline table: CAGR, volatility, Sharpe ± SE, max drawdown, time in market, switches, turnover per year — rule and benchmark",
+      "status": "awaiting_rule"
+    },
+    "E2": {
+      "title": "Sharpe difference rule − benchmark with a paired circular block bootstrap interval; is zero inside?",
+      "status": "awaiting_rule"
+    },
+    "E3": {
+      "title": "Net results for ≥ 3 cost levels c per unit of position change, and the break-even cost",
+      "status": "awaiting_rule"
+    },
+    "E4": {
+      "title": "≥ 3 start dates or sub-windows: does the verdict survive?",
+      "status": "awaiting_rule"
+    },
+    "E5": {
+      "title": "Parameter ± 1 and ± 2 steps: plateau (evidence) or spike (warning)",
+      "status": "awaiting_rule"
+    },
+    "E6": {
+      "title": "Train / validation / test dates; test period opened once, date in DECISIONS.md",
+      "status": "ok",
+      "windows": {
+        "train": [
+          null,
+          null
+        ],
+        "validation": [
+          null,
+          null
+        ],
+        "test": [
+          null,
+          null
+        ]
+      },
+      "test_opened": []
+    },
+    "E7": {
+      "title": "Trial ledger: configurations, best and median in-sample Sharpe, expected best of that many noise rules",
+      "status": "ok",
+      "trials": 0,
+      "train_trials": 0,
+      "best_sharpe": null,
+      "median_sharpe": null,
+      "sharpe_std": null,
+      "expected_best_noise_sharpe": null
+    },
+    "E8": {
+      "title": "Worst month and historical 5% VaR for rule and benchmark, with the window",
+      "status": "awaiting_rule"
+    }
+  }
+}

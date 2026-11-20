@@ -1,0 +1,8 @@
+{
+  "source": "National Bank of Kazakhstan, open data API (data.nationalbank.kz)",
+  "series": "Base rate decisions: effective date, rate % per year, corridor",
+  "file": "nbk_base_rate.json",
+  "url": "https://data.nationalbank.kz/api/v1/data/base-rate?from=2020-01-01&to=2026-11-18",
+  "pulled_at": "2026-11-18T21:52:14",
+  "bytes": 5072
+}

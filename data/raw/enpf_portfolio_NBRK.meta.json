@@ -1,0 +1,10 @@
+{
+  "source": "ENPF JSC, invest.enpf.kz platform, public API",
+  "api_id": 1,
+  "manager": "ENPF (National Bank of Kazakhstan)",
+  "series": "Pension asset portfolio by asset class, KZT, monthly",
+  "file": "enpf_portfolio_NBRK.json",
+  "url": "https://invest.enpf.kz/api/invest/getPortfolioByIdNew?id=1",
+  "pulled_at": "2026-11-18T21:52:15",
+  "bytes": 20639
+}

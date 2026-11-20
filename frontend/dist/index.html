@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Pension Fund Evaluator</title>
+    <script>
+      // apply the saved theme before the first paint (no flash)
+      try {
+        var t = localStorage.getItem("pfe-theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = "light"; }
+    </script>
+    <script type="module" crossorigin src="/assets/index-CpUnGz3U.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CrvHyXAe.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

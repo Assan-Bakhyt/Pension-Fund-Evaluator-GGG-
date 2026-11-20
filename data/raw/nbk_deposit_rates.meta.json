@@ -1,0 +1,8 @@
+{
+  "source": "National Bank of Kazakhstan (nationalbank.kz), interest rates on deposits attracted by banks (by maturity and currency), 'Export to XLSX'",
+  "series": "Weighted average rates on new deposits, % per year",
+  "file": "nbk_deposit_rates.xlsx",
+  "url": "https://nationalbank.kz/ru/interestratesofbanksonat/stavki-voznagrazhdeniya-bankov-po-privlechennym-depozitampo-srokam-i-vidam-valyut/excel?beginMount=1&beginYear=2021&endMount=11&endYear=2026",
+  "pulled_at": "2026-11-18T21:29:24",
+  "bytes": 21105
+}

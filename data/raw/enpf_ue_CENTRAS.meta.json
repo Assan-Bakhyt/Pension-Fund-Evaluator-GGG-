@@ -1,0 +1,10 @@
+{
+  "source": "ENPF JSC, invest.enpf.kz platform, public API",
+  "api_id": 12,
+  "manager": "Centras Securities",
+  "series": "Pension asset unit value, KZT, daily",
+  "file": "enpf_ue_CENTRAS.json",
+  "url": "https://invest.enpf.kz/api/invest/getUEById?id=12",
+  "pulled_at": "2026-11-18T21:52:08",
+  "bytes": 107010
+}

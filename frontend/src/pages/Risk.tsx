@@ -1,0 +1,150 @@
+import { useMemo } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { api, type Point, type Risk as R, type RiskFund } from "../api";
+import { AccentCard, Card, ErrorBox, Formula, InfoTip, Loading, PageHeader } from "../components/ui";
+import { kzt, month, monthShort, pct, pp } from "../format";
+import { useNames, useT } from "../i18n";
+import { useAsync, useChoices } from "../state";
+import { useTheme } from "../theme";
+import { Controls } from "./Overview";
+
+function RiskScale({ data, labels }: { data: R; labels: Record<string, string> }) {
+  const { colors } = useTheme();
+  const t = useT();
+  const bands = data.risk_bands;
+  const levels = bands.map((b) => b.label);
+  const lvl = (l: string) => t.common.risk[l] ?? l;
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-1" role="img"
+        aria-label={Object.entries(data.funds).map(([k, f]) => `${labels[k]}: ${lvl(f.risk_level)}`).join("; ")}>
+        {levels.map((l, i) => (
+          <div key={l} className="flex flex-col gap-2">
+            <div className="h-2 rounded-ui" style={{ background: colors.classes[i + 2], opacity: 0.35 + i * 0.25 }} />
+            <div className="text-xs font-medium text-ink">{lvl(l)}</div>
+            <div className="num text-[11px] text-steel">
+              {i === 0 ? t.rk.under(pct(bands[0].upper, 0)) : bands[i].upper == null ? t.rk.andMore(pct(bands[i - 1].upper, 0))
+                : t.rk.range(pct(bands[i - 1].upper, 0), pct(bands[i].upper, 0))}
+            </div>
+            <div className="flex flex-col gap-1">
+              {Object.entries(data.funds).filter(([, f]) => f.risk_level === l).map(([k, f]) => (
+                <span key={k} className="num text-xs text-ink-2">● {labels[k]} · {pct(f.vol, 1)}</span>))}
+            </div>
+          </div>))}
+      </div>
+    </div>
+  );
+}
+
+function Rolling({ title, a, b, labels, fmt }: { title: string; a: Point[]; b: Point[]; labels: [string, string]; fmt: (v: number) => string }) {
+  const { colors } = useTheme();
+  const rows = useMemo(() => {
+    const m: Record<string, Record<string, number | string>> = {};
+    for (const p of a) (m[p.month] ??= { month: p.month }).a = p.value;
+    for (const p of b) (m[p.month] ??= { month: p.month }).b = p.value;
+    return Object.values(m).sort((x, y) => String(x.month).localeCompare(String(y.month)));
+  }, [a, b]);
+  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 11 }, tickLine: false };
+  return (
+    <figure className="m-0 min-w-0">
+      <figcaption className="mb-2 text-sm font-medium text-ink">{title}</figcaption>
+      <ResponsiveContainer width="100%" height={220}>
+        <LineChart data={rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke={colors.grid} />
+          <XAxis dataKey="month" {...axis} tickFormatter={monthShort} minTickGap={36} />
+          <YAxis {...axis} tickFormatter={fmt} width={46} />
+          <ReferenceLine y={0} stroke={colors.text} />
+          <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 }}
+            labelFormatter={(m) => month(String(m))} formatter={(v: number, k: string) => [fmt(v), k === "a" ? labels[0] : labels[1]]} />
+          <Line dataKey="a" stroke={colors.manager} strokeWidth={2.2} dot={false} isAnimationActive={false} />
+          <Line dataKey="b" stroke={colors.benchmark} strokeWidth={1.8} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+        </LineChart>
+      </ResponsiveContainer>
+    </figure>
+  );
+}
+
+function FundRisk({ f, name, amount, varLevel }: { f: RiskFund; name: string; amount: number; varLevel: number }) {
+  const t = useT();
+  const p = pct(varLevel, 0);
+  return (
+    <Card as="article" className="flex flex-col gap-4">
+      <h3 className="text-[20px] leading-tight font-medium">{name}</h3>
+      <dl className="grid gap-4 text-sm sm:grid-cols-2">
+        <div><dt className="text-steel">{t.rk.worstFall}</dt>
+          <dd className="num mt-0.5 text-[22px] font-medium text-bad">{kzt(f.fall.loss_kzt)}</dd>
+          <dd className="text-xs text-steel">{pct(f.fall.depth, 1)} · {month(f.fall.peak_month)} → {month(f.fall.bottom_month)}</dd></div>
+        <div><dt className="text-steel">{t.rk.backAfter}</dt>
+          <dd className="num mt-0.5 text-[22px] font-medium text-seafoam">{f.fall.recovery_months == null ? t.rk.notYet : t.rk.months(f.fall.recovery_months)}</dd>
+          <dd className="text-xs text-steel">{t.rk.fromBottom}</dd></div>
+        <div><dt className="flex items-center gap-1 text-steel">{t.rk.swing}
+            <InfoTip>{t.rk.swingTip}<Formula>SD(monthly returns, n−1) × √12</Formula></InfoTip></dt>
+          <dd className="num mt-0.5 text-[22px] font-medium text-seafoam">±{pct(f.vol, 1)}</dd>
+          <dd className="text-xs text-steel">{t.rk.level(t.common.risk[f.risk_level] ?? f.risk_level)}</dd></div>
+        <div><dt className="flex items-center gap-1 text-steel">{t.rk.badMonth(p)}
+            <InfoTip>{t.rk.varTip(p)}<Formula>{t.rk.varFormula(p)}</Formula></InfoTip></dt>
+          <dd className="num mt-0.5 text-[22px] font-medium text-seafoam">{kzt(f.var_kzt)}</dd>
+          <dd className="num text-xs text-steel">{t.rk.varSub(pct(f.var, 2), kzt(amount), pct(f.worst_month, 2), month(f.worst_month_at))}</dd></div>
+        <div className="sm:col-span-2"><dt className="text-steel">{t.rk.afterInfl}</dt>
+          <dd className="num mt-0.5 text-[22px] font-medium text-seafoam">{t.rk.perYear(pct(f.real_cagr, 2, true))}</dd>
+          <dd className="text-xs text-steel">{t.rk.realSub(f.real_cagr >= 0, pct(f.cagr, 2))}</dd></div>
+      </dl>
+    </Card>
+  );
+}
+
+export default function Risk() {
+  const { meta, choices } = useChoices();
+  const t = useT();
+  const labels = useNames();
+  const b = t.common.bench;
+  const q = useAsync(() => api.risk({ manager: choices.manager, window: choices.window, amount: choices.amount }),
+    [choices.manager, choices.window, choices.amount]);
+  const d = q.data;
+  const mgr = d?.funds[choices.manager], ben = d?.funds[meta.benchmark.key];
+  const name = labels[choices.manager];
+
+  return (
+    <>
+      <PageHeader eyebrow={t.rk.eyebrow(month(meta.as_of))} title={t.rk.title} lead={t.rk.lead(b)} />
+      <Card><Controls /></Card>
+      {q.error ? <ErrorBox error={q.error} /> : !d || !mgr || !ben ? <Loading /> : (
+        <>
+          <AccentCard label={t.rk.accentLabel}>
+            {t.rk.accent(kzt(choices.amount), name, kzt(mgr.fall.bottom_value), pct(mgr.fall.depth, 1), month(mgr.fall.peak_month),
+              month(mgr.fall.bottom_month), mgr.fall.recovery_months, pct(ben.fall.depth, 1), b)}
+          </AccentCard>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <FundRisk f={mgr} name={name} amount={choices.amount} varLevel={d.var_level} />
+            <FundRisk f={ben} name={labels[meta.benchmark.key]} amount={choices.amount} varLevel={d.var_level} />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <Card>
+              <h2 className="text-[20px] font-medium">{t.rk.scaleTitle}</h2>
+              <p className="mt-1 mb-5 text-sm text-steel">{t.rk.scaleSub(month(d.window.start), month(d.window.end))}</p>
+              <RiskScale data={d} labels={labels} />
+            </Card>
+            <Card>
+              <h2 className="flex items-center gap-1 text-[20px] font-medium">{t.rk.m2Title}
+                <InfoTip>{t.rk.m2Tip}<Formula>M² = Sharpe(IPM) × σ(ENPF) + rf − r(ENPF)</Formula></InfoTip></h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-2">
+                {t.rk.m2Text(pct(d.m2.sigma_benchmark, 1), name, pct(d.m2.manager_return_at_benchmark_risk, 2),
+                  pct(d.m2.benchmark_return, 2), pp(d.m2.alpha), kzt(d.m2.alpha_kzt_per_year), b)}
+              </p>
+              <p className="mt-3 text-xs text-steel">{t.rk.m2Note}</p>
+            </Card>
+          </div>
+
+          <Card className="grid gap-6 md:grid-cols-2">
+            <Rolling title={t.rk.rollRet} a={mgr.rolling_return} b={ben.rolling_return}
+              labels={[name, labels[meta.benchmark.key]]} fmt={(v) => pct(v, 0)} />
+            <Rolling title={t.rk.rollVol} a={mgr.rolling_vol} b={ben.rolling_vol}
+              labels={[name, labels[meta.benchmark.key]]} fmt={(v) => pct(v, 0)} />
+          </Card>
+        </>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,8 @@
+{
+  "source": "Bureau of National Statistics (stat.gov.kz), dynamic tables",
+  "series": "CPI by main sections, one sheet per year",
+  "file": "stat_cpisect.xlsx",
+  "url": "https://stat.gov.kz:443/upload/iblock/f6a/oa6ywgsj9dxgnb9ts8bl9rv54umhc87c/13%20%D0%B3%D1%80%D1%83%D0%BF%D0%BF.xlsx",
+  "pulled_at": "2026-11-18T21:52:12",
+  "bytes": 129406
+}

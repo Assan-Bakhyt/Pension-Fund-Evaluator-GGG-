@@ -1,53 +1,67 @@
 # Pension Fund Evaluator
 
-A small Streamlit app for a Kazakhstani saver who is deciding whether to move pension savings from ENPF (managed by the National Bank) to a private investment portfolio manager.
-For any manager and period it shows the real (after-inflation) return, the risk, and one headline number — **M² vs ENPF, % per year** — compared with ENPF and a tenge deposit.
+A web app for a Kazakhstani saver deciding whether to move pension savings from ENPF (managed by the National Bank) to a private investment portfolio manager (IPM). It compares the five private managers with **ENPF / NBK** on the same window: returns, risk in tenge, **M² vs ENPF** with an honest interval, what each portfolio invests in, a scenario to retirement, and the GA2 **Rule Lab** with its evidence pack.
 
-## Install and run (one command)
+## Run (one command, offline, no Node.js)
 
 Requires Python 3.10+ (tested with 3.12). From the project folder:
 
 **macOS / Linux**
 ```
-python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && streamlit run app.py
+python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt && python app.py
 ```
 
 **Windows (PowerShell)**
 ```
-python -m venv .venv; .venv\Scripts\Activate.ps1; pip install -r requirements.txt; streamlit run app.py
+python -m venv .venv; .venv\Scripts\Activate.ps1; pip install -r requirements.txt; python app.py
 ```
 
-The app opens in the browser at http://localhost:8501. The first start downloads fresh data from the ENPF public API (10–30 s).
+The browser opens http://127.0.0.1:8000. The compiled frontend is committed in `frontend/dist/`, so no Node.js is needed to run it (`python app.py --no-browser --port 8080` for other options).
 
-## Offline mode
+Screens: **Compare** (return-comparison chart, KPIs, main answer, risk summary, part transfer, all managers on one picture, "For specialists" table, honesty panel) · **Risk** (in plain words, in ₸) · **Portfolios** (asset structure from ENPF disclosures) · **Forecast** (scenario from today) · **Rule Lab** (GA2: Rule Card, verdict, E1–E8, trial ledger) · **About data** (honesty panel, files, formulas). Light and dark theme (button top right). Interface in English, Russian and Kazakh (EN / RU / KZ switch top right; texts in `frontend/src/i18n.tsx`, the choice is remembered in the browser). Numbers do not change with the language; text written by the team in RULE_CARD.md / RESULT_CARD.md and the official ENPF category names are shown as written.
 
-All raw data are saved in `data/raw/`. Without internet (or with the sidebar switch "Download fresh data from ENPF" off) the app uses the saved files and shows an **OFFLINE MODE** banner.
+## Data snapshot (deterministic, offline)
 
-## Run the tests
+The app **never downloads anything**. It reads the fixed snapshot of official files in `data/raw/`, so every run shows the same numbers and the Rule Lab matches `evidence/`. To update the snapshot (needs internet):
+```
+python scripts/fetch_data.py            # download, validate, overwrite data/raw/ (all-or-nothing)
+python scripts/fetch_data.py --check    # no network: summarise the current snapshot
+python scripts/make_evidence.py         # then regenerate evidence/ and commit both together
+```
+
+## Tests (one command)
 
 ```
 pytest -v
 ```
-15 known-answer tests in `tests/test_core.py`; 3 of them use answers calculated by hand (photos in `annex/`), 1 checks real data against an official ENPF figure.
+GA1 known-answer tests (`test_core.py`, synthetic data, Excel recomputation in `annex/`), GA2 canary (`test_canary.py`), costs and drawdown (`test_costs_drawdown.py`), risk/forecast/base-rate known answers (`test_risk_forecast.py`), data snapshot and refresh (`test_data_snapshot.py`), API incl. "no deposit comparison" and "Rule Lab = evidence file" (`test_api.py`). The hand-computed toy test (`test_toy_backtest.py`) is written by the team (RED) and is skipped until then.
+
+## Rebuilding the frontend (developers only)
+
+```
+cd frontend && npm install && npm run build      # writes frontend/dist/ (commit it)
+npm run dev                                       # live reload; proxies /api to python app.py on :8000
+```
 
 ## Project structure
 
 | File / folder | Layer | What it does |
 |---|---|---|
-| `data.py` | Data | Downloads ENPF unit values (public API), reads CPI and deposit files, saves raw files with source and pull date, offline fallback |
-| `data/raw/` | Data | Raw files exactly as downloaded (see DATA.md) |
-| `core.py` | Core | Every formula as a pure function (no internet, no UI) |
-| `tests/` | Tests | Known-answer tests (`pytest`) |
-| `app.py` | Screen | Streamlit screen; calls `core.py` only, no calculations |
-| `annex/` | Checks | Excel recomputation of every number + hand calculations |
+| `src/pfe/config.py` | Settings | Paths, managers, windows, bootstrap, forecast and Rule Lab settings |
+| `src/pfe/data/enpf.py` | Data | Reads the snapshot (no network); `refresh_raw_data()` (only via `scripts/fetch_data.py`) downloads ENPF unit values and portfolio structure, CPI (stat.gov.kz) and the NBK base rate |
+| `src/pfe/data/validate.py`, `cards.py`, `trials.py`, `rulelab.py` | Data | Checks; RULE/RESULT cards; trial ledger; Rule Lab inputs |
+| `src/pfe/core/metrics.py` | Core | GA1 formulas + risk in plain words |
+| `src/pfe/core/views.py` | Core | Every number of the Overview, Risk, Portfolios and Forecast screens |
+| `src/pfe/core/backtest.py`, `inference.py`, `evidence.py`, `rule.py` | Core | GA2 engine, intervals, E1–E8; the rule (team) |
+| `src/pfe/core/forecast.py` | Core | Monte Carlo scenario from today |
+| `app.py` | API | FastAPI: JSON from the core + the compiled frontend |
+| `frontend/` | Screen | React + TypeScript + Tailwind (design: `docs/brief/DESIGN.md`); renders JSON only |
+| `config/composition_classes.json` | Settings | ENPF asset categories → display classes |
+| `data/raw/` · `evidence/` · `trials.csv` | Data / Evidence | Raw official files · generated evidence · append-only trial ledger |
+| `annex/` · `docs/` | Checks / Docs | Hand-verification workbook · METHODS.md, briefs |
 
 ## API keys
 
-No API keys are needed: the ENPF API, stat.gov.kz and nationalbank.kz data are public. `.env` is listed in `.gitignore`; if a key is ever added, copy `.env.example` to `.env` and put it there — never commit it.
+None: ENPF, stat.gov.kz and nationalbank.kz data are public.
 
-## Reused vs new (brief section 3)
-
-No code from the Week 4 Portfolio Risk X-Ray was copied; the X-Ray concepts we use again (volatility, drawdown, correlation, diversification benefit) were written anew in `core.py`.
-New relative to the X-Ray: real returns after CPI, deposit risk-free rate, Sharpe and its standard error, Sortino, Calmar, **M²** (Week 5), beta/alpha/R² vs ENPF with confidence interval, tracking error and information ratio (Weeks 5–6), buy-and-hold vs monthly rebalancing (Week 8), and a different user question.
-
-Historical data, not a forecast, not investment advice.
+Historical data and model scenarios — not a forecast guarantee, not investment advice.

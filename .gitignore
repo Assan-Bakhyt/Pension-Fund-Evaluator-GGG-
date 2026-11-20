@@ -3,3 +3,13 @@
 __pycache__/
 .pytest_cache/
 .DS_Store
+*.egg-info/
+
+# local AI tooling
+.agents/
+.aider-desk/
+.claude/
+skills-lock.json
+
+# frontend build tooling (frontend/dist/ IS committed: the app runs without Node.js)
+frontend/node_modules/
