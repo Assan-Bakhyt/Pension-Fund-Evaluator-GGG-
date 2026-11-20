@@ -5,16 +5,19 @@ import { month } from "./format";
 import Composition from "./pages/Composition";
 import DataPage from "./pages/DataPage";
 import Forecast from "./pages/Forecast";
+import Mix from "./pages/Mix";
 import Overview from "./pages/Overview";
 import Risk from "./pages/Risk";
 import RuleLab from "./pages/RuleLab";
 import { LANGS, useLang, useT } from "./i18n";
 import { softly } from "./motion";
+import { ClosedBanner, EligibilityProvider } from "./entities";
 import { ChoicesProvider, useAsync, useChoices } from "./state";
 import { useTheme } from "./theme";
 
 const ROUTES = [
   { id: "overview", el: <Overview /> },
+  { id: "mix", el: <Mix /> },
   { id: "risk", el: <Risk /> },
   { id: "composition", el: <Composition /> },
   { id: "forecast", el: <Forecast /> },
@@ -156,7 +159,7 @@ function Shell() {
         </div>
         <div className="mx-auto hidden max-w-[1200px] px-4 pb-2 sm:flex sm:px-6"><HonestyCapsule /></div>
       </header>
-      <main key={current.id} className="page mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10">{current.el}</main>
+      <main key={current.id} className="page mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10"><ClosedBanner />{current.el}</main>
       <footer className="mx-auto max-w-[1200px] px-4 pb-10 text-xs text-steel sm:px-6">{t.shell.footer}</footer>
     </div>
   );
@@ -166,5 +169,5 @@ export default function App() {
   const meta = useAsync(api.meta, []);
   if (meta.loading) return <Loading />;
   if (meta.error || !meta.data) return <div className="p-6"><ErrorBox error={meta.error} /></div>;
-  return <ChoicesProvider meta={meta.data}><Shell /></ChoicesProvider>;
+  return <ChoicesProvider meta={meta.data}><EligibilityProvider><Shell /></EligibilityProvider></ChoicesProvider>;
 }

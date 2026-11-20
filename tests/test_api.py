@@ -31,7 +31,8 @@ def test_no_deposit_comparison_in_any_screen(client):
 
 def test_overview_compares_managers_with_enpf_on_the_same_window(client):
     o = client.get("/api/overview?window=5Y").json()
-    assert set(o["series"]) == {config.BENCHMARK, *config.CHOICES}
+    from pfe.data import registry
+    assert set(o["series"]) == {config.BENCHMARK, *registry.manager_keys()}
     assert o["window"]["end"] == client.get("/api/meta").json()["as_of"]          # ends at the latest month (F6)
     m2 = o["kpi"]["m2"]
     assert m2["lo"] <= m2["point"] <= m2["hi"] and 0 <= m2["p_holm"] <= 1
@@ -93,3 +94,54 @@ def test_honesty_lists_months_dropped_for_a_short_history(client):
     """Halyk Finance starts in 2023: its missing months in a 5-year window are listed, not hidden."""
     h = client.get("/api/overview?manager=HF&window=5Y").json()["honesty"]
     assert h["dropped_in_window"] and h["dropped_in_window"][0] == client.get("/api/overview?window=5Y").json()["window"]["start"]
+
+
+# --- product v3 ---
+
+def test_static_route_cannot_leave_the_frontend_folder(client):
+    """Code review 2026-11-20: '..%2f' must not serve files outside frontend/dist/."""
+    for url in ["/..%2f..%2fapp.py", "/..%2f..%2fconfig%2fipm_registry.yaml", "/%2e%2e/%2e%2e/app.py"]:
+        r = client.get(url)
+        assert "BOOT =" not in r.text and "entities:" not in r.text, url
+
+
+def test_eligibility_endpoint_80_year_old(client):
+    e = client.get("/api/eligibility?age=80").json()
+    st = {k: v["status"] for k, v in e["statuses"].items()}
+    assert st["ALATAU"] == "unavailable_age" and st["HGM"] == "closed_to_new_transfers" and st["NBRK"] == "available"
+    assert client.get("/api/eligibility?age=17").status_code == 422
+    assert client.get("/api/eligibility?age=30&sex=x").status_code == 422
+
+
+def test_selection_gives_one_printed_common_window(client):
+    o = client.get("/api/overview?manager=BCC&keys=NBRK,BCC,HF&window=5Y").json()
+    w = o["window"]
+    assert set(o["series"]) == {"NBRK", "BCC", "HF"}
+    assert w["start"] == o["coverage"]["HF"]["first"] and w["limited_by"] == "HF"
+    for s in o["series"].values():                       # every line starts at the same month
+        assert s["first"] == w["start"] and not s["partial"]
+    assert o["kpi"]["window"]["start"] == w["start"] and o["kpi"]["window"]["months"] == w["months"]
+    assert set(o["specialists"]) == {"NBRK", "BCC", "HF"}
+    longer = client.get("/api/overview?manager=BCC&keys=NBRK,BCC&window=5Y").json()["window"]
+    assert longer["months"] > w["months"] and longer["limited_by"] is None
+
+
+def test_selection_rules(client):
+    assert client.get("/api/overview?manager=HF&keys=NBRK,BCC").status_code == 400        # focus not ticked
+    assert client.get("/api/overview?keys=NBRK,NOPE").status_code == 400
+    only_enpf = client.get("/api/overview?keys=NBRK").json()
+    assert only_enpf["kpi"] is None and set(only_enpf["series"]) == {"NBRK"}
+
+
+def test_forecast_horizon_is_bounded(client):
+    assert client.post("/api/forecast", json={"age": 16, "retire_age": 90}).status_code == 422
+    assert client.post("/api/forecast", json={"age": 18, "retire_age": 71}).status_code == 422
+
+
+def test_only_enpf_is_ticked_at_start_and_logos_are_served(client):
+    # Team decision 2026-11-20 (DECISIONS #35): only ENPF/NBK ticked when the site opens.
+    ents = client.get("/api/meta").json()["entities"]
+    assert [e["data_key"] for e in ents if e["default_selected"]] == [config.BENCHMARK]
+    for e in ents:
+        if e["logo"]:
+            assert client.get("/" + e["logo"]).status_code == 200, e["logo"]

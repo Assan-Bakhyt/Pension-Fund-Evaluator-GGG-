@@ -41,6 +41,25 @@ All inputs are monthly decimals (0.01 = 1%). Code: `src/pfe/core/`. Conventions 
 - Known answer: zero volatility, constant monthly r → B(1 + r)^n + c·((1 + r)^n − 1)/r (`closed_form_future_value`).
 - Wording: "in 90% of simulated scenarios the balance ends between P5 and P95" — never a probability statement about the future.
 
+## Eligibility (`eligibility.py`, product v3 §3)
+- Input: the register entry (`config/ipm_registry.yaml`), age, sex (male / female / unspecified), date (default today).
+- Order: closed to new transfers (date ≥ `status_since`) → age ≥ the limit for the sex → sex unspecified and female limit ≤ age < male limit: `depends_on_sex` → a limit exists but no age was entered: `age_unknown` → `age_limits: TODO`: `unknown_restriction` → no return series: `no_data` → available. ENPF/NBK is always available. No minimum-sufficiency threshold.
+- Summary counts (available / age / closed / depends on sex) over the IPMs in the register.
+
+## Common window (`views.common_window`, product v3 §4)
+- Months = ENPF/NBK ∩ base rate ∩ CPI ∩ every ticked fund; end = the last such month; start = max(first such month, end − preset + 1).
+- `limited_by` = the ticked fund with the latest first month, reported only when it moves the start later than ENPF/NBK alone would.
+- Every line, metric, M² interval (Holm over the ticked managers) and the risk screen use this window.
+
+## Pension mix (`mix.py`, product v3 §5) — HYPOTHETICAL
+- Weights: the saver types % per private manager; the core converts to shares wᵢ, checks wᵢ ≥ 0, Σwᵢ ≤ 1 and that no locked manager (age limit, closed, no data) has wᵢ > 0; ENPF/NBK gets 1 − Σwᵢ.
+- Buy-and-hold (default): Wᵢ(t) = wᵢ · Π_{τ≤t}(1 + rᵢ,τ); W(t) = Σ Wᵢ(t); r_mix,t = W(t)/W(t−1) − 1 (W(0) = 1).
+- Annual rebalancing (core only for now): after every 12 months the parts are reset to wᵢ · W(t).
+- Metrics on r_mix with the GA1 formulas: CAGR, volatility, max drawdown, recovery, Sharpe ± SE, real CAGR; M² vs ENPF/NBK with the paired circular block bootstrap of the Compare page.
+- Diversification effect = Σ wᵢ σᵢ − σ(mix) (annualised, starting weights). 0 when all parts are identical; > 0 when they do not move together.
+- Contribution of part i in ₸ = amount · (Wᵢ(T) − wᵢ); the contributions add up to the total gain.
+- Window: the common window of the ticked funds and every fund with a weight (§Common window).
+
 ## Honesty panel (Compare page)
 - Months of the window dropped for the chosen manager = months where the manager, ENPF, CPI or the base rate is missing (`metrics.align_window`); months after the window end with unit values but no CPI / base rate yet are listed separately.
 

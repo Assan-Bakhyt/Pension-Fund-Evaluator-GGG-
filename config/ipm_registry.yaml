@@ -1,0 +1,143 @@
+# Register of investment portfolio managers (IPMs) — the ONLY place where managers, their colours,
+# legal status and age limits are defined (product v3, docs/context/05 §2.1). No code change is needed
+# when ENPF updates the register: edit this file, save the new screenshot/PDF, set verified fields.
+#
+# Every pre-filled field is `verified: false` until a team member checks it against the live ENPF page
+# and the source document, then sets `verified: true`, `verified_by` and `verified_on`.
+#
+# Deviations from the v3 schema, agreed with the team on 2026-11-20 (DECISIONS #29):
+#   logo            — optional; path under frontend/public/ (served from dist/), team-supplied
+#   data_key        — the short code used by data/raw/ files and evidence/ (raw files are never renamed)
+#   colour_dark     — the same entity's colour for the dark theme (the light colour is unreadable on navy)
+#   *_i18n          — optional Russian / Kazakh versions of a text; English stays the reference
+
+registry_as_of: "2026-11-20"
+registry_source: "enpf.kz — Services → Register of investment portfolio managers (screenshot: data/raw/registry/enpf_ipm_register_2026-11-20.png)"
+
+scenario_colour: "#6D28D9"        # the user's mix portfolio (dashed, width 3)
+scenario_colour_dark: "#A78BFA"
+scenario_line_width: 3
+
+entities:
+  - id: enpf_nbk
+    data_key: NBRK
+    logo: "logos/enpf.png"           # team-supplied file, 2026-11-20
+    display_name: "ENPF / NBK"
+    kind: benchmark            # not an IPM; always available; default remainder of the mix
+    colour: "#1F2937"
+    colour_dark: "#E5E7EB"
+    line_width: 3
+    transfer_status: always_available
+    notes: "Pension assets managed by the National Bank of Kazakhstan."
+    verified: true             # ENPF/NBK always receives savings by default (no transfer needed)
+
+  - id: bcc_invest
+    data_key: BCC
+    logo: "logos/bcc.svg"           # team-supplied file, 2026-11-20
+    display_name: "BCC Invest"
+    kind: ipm
+    colour: "#0072B2"
+    colour_dark: "#4C9BE8"
+    portfolio_type: conservative            # from screenshot
+    custodian: "Halyk Bank (Narodny Bank)"  # from screenshot
+    fee_by_period: [{period: "2026", value: 0.060}, {period: "2027", value: 0.060}]   # meaning of column TBC (05 §2.3) — not displayed
+    age_limits: null                        # none shown in the screenshot
+    transfer_status: open
+    verified: false
+
+  - id: alatau_city_invest
+    data_key: ALATAU
+    logo: "logos/alatau.svg"           # team-supplied file, 2026-11-20
+    display_name: "Alatau City Invest"
+    kind: ipm
+    colour: "#E69F00"
+    colour_dark: "#F0B23A"
+    portfolio_type: moderate
+    custodian: "Halyk Bank (Narodny Bank)"
+    fee_by_period: [{period: "current", value: 0.050}]
+    age_limits:
+      rule: "Transfer allowed only for individuals who have not reached the age"
+      male_max_age_exclusive: 60
+      female_max_age_exclusive: 58
+      source: "ENPF register, red note (screenshot 2026-11-20)"
+      as_of: "2026-11-20"
+    transfer_status: open
+    verified: false
+
+  - id: centras_securities
+    data_key: CENTRAS
+    logo: "logos/centras.png"           # team-supplied file, 2026-11-20
+    display_name: "Centras Securities"
+    kind: ipm
+    colour: "#009E73"
+    colour_dark: "#2BC49A"
+    portfolio_type: conservative
+    custodian: "Alatau City Bank"
+    fee_by_period: [{period: "2026", value: 0.010}, {period: "2027", value: 0.050}]
+    age_limits: null
+    transfer_status: open
+    verified: false
+
+  - id: halyk_finance
+    data_key: HF
+    logo: "logos/halyk.png"           # team-supplied file, 2026-11-20
+    display_name: "Halyk Finance"
+    kind: ipm
+    colour: "#CC79A7"
+    colour_dark: "#E59AC4"
+    portfolio_type: conservative
+    custodian: "Alatau City Bank"
+    fee_by_period: [{period: "2026-11-01..2026-12-31", value: 0.050}]
+    age_limits: null
+    transfer_status: open
+    verified: false
+
+  - id: halyk_global_markets
+    data_key: HGM
+    logo: "logos/halyk.png"           # team-supplied file, 2026-11-20
+    display_name: "Halyk Global Markets"
+    kind: ipm
+    colour: "#8C6D31"
+    colour_dark: "#C9A25A"
+    portfolio_type: conservative
+    custodian: "Alatau City Bank"
+    fee_by_period: [{period: "current", value: 0.060}]
+    age_limits: null
+    transfer_status: closed_to_new_transfers
+    status_since: "2026-01-01"
+    status_note: >-
+      Since 01.01.2026 ENPF does not accept applications to transfer pension savings to
+      Halyk Global Markets (notice of termination of the trust-management agreement).
+      From 2027 the agreement is terminated.
+    status_note_i18n:
+      ru: >-
+        С 01.01.2026 ЕНПФ не принимает заявления о переводе пенсионных накоплений в
+        Halyk Global Markets (уведомление о расторжении договора доверительного управления).
+        С 2027 года договор расторгается.
+      kk: >-
+        01.01.2026 бастап БЖЗҚ зейнетақы жинақтарын Halyk Global Markets-ке аудару туралы
+        өтініштерді қабылдамайды (сенімгерлік басқару шартын бұзу туралы хабарлама).
+        2027 жылдан бастап шарт бұзылады.
+    status_severity: critical            # rendered in red
+    source: "ENPF register, red note (screenshot 2026-11-20)"
+    as_of: "2026-11-20"
+    verified: false
+
+  - id: tansar_capital
+    data_key: TANSAR
+    logo: "logos/tansar.png"           # team-supplied file, 2026-11-20
+    display_name: "Tansar Capital"
+    kind: ipm
+    colour: "#56B4E9"
+    colour_dark: "#9AD7F7"
+    portfolio_type: moderate
+    custodian: "Halyk Bank (Narodny Bank)"
+    fee_by_period: [{period: "2026", value: 0.060}, {period: "2027", value: 0.060}]
+    age_limits:                          # team statement 2026-11-20: same limits as Alatau City Invest
+      rule: "Transfer allowed only for individuals who have not reached the age"
+      male_max_age_exclusive: 60
+      female_max_age_exclusive: 58
+      source: "Team statement 2026-11-20 (red note in the ENPF register is cut off in the screenshot; same limits as Alatau City Invest)"
+      as_of: "2026-11-20"
+    transfer_status: open
+    verified: false

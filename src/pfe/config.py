@@ -51,6 +51,14 @@ BASE_RATE_FROM = "2020-01-01"
 ENPF_PORTFOLIO_URL = "https://invest.enpf.kz/api/invest/getPortfolioByIdNew"      # by asset class, monthly
 ENPF_CURRENCY_URL = "https://invest.enpf.kz/api/invest/getLastPortfolioByCurrency"  # by currency, latest date
 COMPOSITION_MAP = ROOT / "config" / "composition_classes.json"                       # raw category -> class
+# Managers in the register whose composition is not in the snapshot (not downloaded, not shown).
+# Tansar Capital: history from April 2026 only (DECISIONS #7, #29); remove it from this list, then run scripts/fetch_data.py.
+COMPOSITION_NOT_COLLECTED = ["TANSAR"]
+
+# Product v3: the register of managers (names, colours, legal status, age limits) and the legal facts.
+# The list of managers is read from the register, not from code (pfe.data.registry).
+REGISTRY_PATH = ROOT / "config" / "ipm_registry.yaml"
+PENSION_RULES_PATH = ROOT / "config" / "pension_rules.yaml"
 
 # NOT USED SINCE GA2 (instructor feedback F1, DECISIONS #19): the deposit series is no longer a
 # comparison and no longer the risk-free rate. The raw file stays in data/raw/ but is not loaded or refreshed.
@@ -65,9 +73,9 @@ NBK_DEPOSITS_FIRST_YEAR = 2021         # first year requested from the export
 # ---------------------------------------------------------------------
 BENCHMARK = "NBRK"                                  # column of the monthly frame used as benchmark
 BENCHMARK_LABEL = "ENPF (National Bank)"            # short on-screen name of the benchmark
+# Managers: read from config/ipm_registry.yaml (pfe.data.registry.manager_keys), product v3.
+# Ticked at start in the company picker: only ENPF/NBK (`default_selected` in app.py; DECISIONS #35).
 
-# Managers offered in the selector. Tansar Capital excluded: history only from April 2026 (DECISIONS #7).
-CHOICES = ["BCC", "ALATAU", "CENTRAS", "HGM", "HF"]
 
 # Trailing window presets, all ending at the latest data month (instructor feedback F6). Months; None = all.
 WINDOW_PRESETS = {"1Y": 12, "3Y": 36, "5Y": 60, "MAX": None}
@@ -83,6 +91,12 @@ CONFIDENCE = 0.90            # two-sided interval level shown on screen
 RISK_LEVELS = [(0.04, "Low"), (0.08, "Moderate"), (None, "Elevated")]
 
 # ---------------------------------------------------------------------
+# Pension mix (product v3 §5) — HYPOTHETICAL historical simulation, not GA2 evidence
+# ---------------------------------------------------------------------
+MIX_EXAMPLE = {"BCC": 0.40, "ALATAU": 0.30}   # the team's example: 40% BCC · 30% Alatau · rest ENPF/NBK
+MIX_REBALANCE = ["none", "annual"]             # buy-and-hold (default) or once a year; no monthly option
+
+# ---------------------------------------------------------------------
 # Forecast (instructor feedback F5) — a SCENARIO, not a guarantee, not part of the GA2 evidence
 # ---------------------------------------------------------------------
 FORECAST = {
@@ -92,11 +106,10 @@ FORECAST = {
     "opv_rate": 0.10,            # mandatory pension contribution, % of salary (Social Code RK; team to confirm
                                  # the article on adilet.zan.kz — DATA.md §7)
     "contributions_to": "NBRK",  # new contributions are credited to ENPF/NBK management (simplification)
+    "min_age": 18,               # input limits: the horizon (and memory: paths x months) stays bounded
+    "max_retire_age": 70,
 }
-TRANSFER_NOTE = ("Since September 2026 savers may reportedly transfer up to 100% of savings to a private manager "
-                 "(earlier limit 50%; minimum-sufficiency thresholds apply). Source: press reports — the team must "
-                 "confirm with enpf.kz / adilet.zan.kz. The forecast applies the chosen share to the current balance "
-                 "only; new contributions stay with ENPF/NBK.")
+# Transfer limits: config/pension_rules.yaml (fact transfer_up_to_100pct). No minimum-sufficiency threshold.
 
 # ---------------------------------------------------------------------
 # GA2 Rule Lab settings — filled by the team, frozen at gate G2 (tag freeze-w13).

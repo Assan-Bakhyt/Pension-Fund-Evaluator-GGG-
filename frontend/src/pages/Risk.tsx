@@ -4,7 +4,8 @@ import { api, type Point, type Risk as R, type RiskFund } from "../api";
 import { AccentCard, Card, ErrorBox, Formula, InfoTip, Loading, PageHeader } from "../components/ui";
 import { kzt, month, monthShort, pct, pp } from "../format";
 import { useNames, useT } from "../i18n";
-import { useAsync, useChoices } from "../state";
+import { useEntities } from "../entities";
+import { useAsync, useChoices, useSelection } from "../state";
 import { useTheme } from "../theme";
 import { Controls } from "./Overview";
 
@@ -36,8 +37,9 @@ function RiskScale({ data, labels }: { data: R; labels: Record<string, string> }
   );
 }
 
-function Rolling({ title, a, b, labels, fmt }: { title: string; a: Point[]; b: Point[]; labels: [string, string]; fmt: (v: number) => string }) {
+function Rolling({ title, a, b, labels, fmt , keys }: { title: string; a: Point[]; b: Point[]; labels: [string, string]; fmt: (v: number) => string ; keys: [string, string] }) {
   const { colors } = useTheme();
+  const { colour } = useEntities();
   const rows = useMemo(() => {
     const m: Record<string, Record<string, number | string>> = {};
     for (const p of a) (m[p.month] ??= { month: p.month }).a = p.value;
@@ -56,8 +58,8 @@ function Rolling({ title, a, b, labels, fmt }: { title: string; a: Point[]; b: P
           <ReferenceLine y={0} stroke={colors.text} />
           <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 }}
             labelFormatter={(m) => month(String(m))} formatter={(v: number, k: string) => [fmt(v), k === "a" ? labels[0] : labels[1]]} />
-          <Line dataKey="a" stroke={colors.manager} strokeWidth={2.2} dot={false} isAnimationActive={false} />
-          <Line dataKey="b" stroke={colors.benchmark} strokeWidth={1.8} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+          <Line dataKey="a" stroke={colour(keys[0])} strokeWidth={2.2} dot={false} isAnimationActive={false} />
+          <Line dataKey="b" stroke={colour(keys[1])} strokeWidth={2.6} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </figure>
@@ -95,11 +97,14 @@ function FundRisk({ f, name, amount, varLevel }: { f: RiskFund; name: string; am
 
 export default function Risk() {
   const { meta, choices } = useChoices();
+  const { keys: ticked } = useSelection();
   const t = useT();
   const labels = useNames();
   const b = t.common.bench;
-  const q = useAsync(() => api.risk({ manager: choices.manager, window: choices.window, amount: choices.amount }),
-    [choices.manager, choices.window, choices.amount]);
+  // Same common window as the Compare page: the ticked funds plus this manager (product v3 §4)
+  const keys = ticked.includes(choices.manager) ? ticked : [...ticked, choices.manager];
+  const q = useAsync(() => api.risk({ manager: choices.manager, keys, window: choices.window, amount: choices.amount }),
+    [choices.manager, keys.join(), choices.window, choices.amount]);
   const d = q.data;
   const mgr = d?.funds[choices.manager], ben = d?.funds[meta.benchmark.key];
   const name = labels[choices.manager];
@@ -139,9 +144,9 @@ export default function Risk() {
 
           <Card className="grid gap-6 md:grid-cols-2">
             <Rolling title={t.rk.rollRet} a={mgr.rolling_return} b={ben.rolling_return}
-              labels={[name, labels[meta.benchmark.key]]} fmt={(v) => pct(v, 0)} />
+              labels={[name, labels[meta.benchmark.key]]} keys={[choices.manager, meta.benchmark.key]} fmt={(v) => pct(v, 0)} />
             <Rolling title={t.rk.rollVol} a={mgr.rolling_vol} b={ben.rolling_vol}
-              labels={[name, labels[meta.benchmark.key]]} fmt={(v) => pct(v, 0)} />
+              labels={[name, labels[meta.benchmark.key]]} keys={[choices.manager, meta.benchmark.key]} fmt={(v) => pct(v, 0)} />
           </Card>
         </>
       )}

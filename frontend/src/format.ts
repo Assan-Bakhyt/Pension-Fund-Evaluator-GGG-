@@ -52,3 +52,7 @@ export const monthShort = (p: string) => {
   const [y, m] = p.split("-");
   return `${U.months[Number(m) - 1]} ’${y.slice(2)}`;
 };
+
+/** A share typed in percent (40, 33.33) -> "40%", "33.3%". */
+export const share = (v: number | null | undefined) =>
+  v == null ? "—" : `${v.toFixed(1).replace(/\.0$/, "")}%`;

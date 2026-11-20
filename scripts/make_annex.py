@@ -16,6 +16,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from pfe import config
+from pfe.data import registry
 
 sys.path.insert(0, str(config.ROOT / "tests"))
 from synthetic_data import EXPECTED, SYNTHETIC_TEST_DATA as D  # noqa: E402
@@ -234,7 +235,7 @@ def sheet_real(wb, manager="BCC", amount=3_000_000.0, window="5Y"):
     frame, infos, _ = enpf.build_monthly_dataset()
     files = {i["key"]: i["file"] for i in infos}
     bench = config.BENCHMARK
-    ov = views.overview(frame, manager, config.CHOICES, bench, config.WINDOW_PRESETS[window], "nominal", amount,
+    ov = views.overview(frame, manager, registry.manager_keys(), bench, config.WINDOW_PRESETS[window], "nominal", amount,
                         enpf.CPI_COL, enpf.RF_COL, {"block": config.BOOTSTRAP_BLOCK, "draws": 200,
                                                      "seed": config.BOOTSTRAP_SEED, "level": config.CONFIDENCE})
     start, end = pd.Period(ov["kpi"]["window"]["start"], "M"), pd.Period(ov["kpi"]["window"]["end"], "M")

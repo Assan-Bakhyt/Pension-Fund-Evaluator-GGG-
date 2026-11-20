@@ -29,50 +29,56 @@ def block_bootstrap_paths(history_len: int, months: int, block: int, paths: int,
     n_blocks = math.ceil(months / block)
     starts = rng.integers(0, history_len, size=(paths, n_blocks))
     idx = (starts[:, :, None] + np.arange(block)[None, None, :]) % history_len
-    return idx.reshape(paths, -1)[:, :months]
+    return idx.reshape(paths, -1)[:, :months].astype(np.int32)
+
+
+def snapshot_months(months: int, step: int = 12) -> list[int]:
+    """Months at which the paths are recorded: every `step` months and the last month."""
+    return sorted(set(list(range(0, months + 1, step)) + [months]))
 
 
 def simulate(balance: float, monthly_contribution: float, months: int, share: float,
              r_mgr: np.ndarray, r_enpf: np.ndarray, infl: np.ndarray,
-             paths: int, seed: int, block: int) -> dict:
+             paths: int, seed: int, block: int, step: int = 12) -> dict:
     """
     Simulate `paths` futures of `months` months. Arrays r_mgr, r_enpf, infl are aligned monthly history.
-    Returns month-by-month arrays (paths x months+1, month 0 = today) for:
+    Returns arrays (paths x len(cols)) recorded at `cols` = snapshot_months(months, step), month 0 = today:
       nominal, real (total balance), contributions (cumulative nominal), price (price level).
+    Only the recorded months are kept, so memory grows with years, not months (code review 2026-11-20).
     """
     if months <= 0:
         raise ValueError("retirement must be after today")
     if not 0 <= share <= 1:
         raise ValueError("share must be between 0 and 1")
     idx = block_bootstrap_paths(len(r_mgr), months, block, paths, seed)
-    rm, re, pi = r_mgr[idx], r_enpf[idx], infl[idx]
+    cols = snapshot_months(months, step)
+    pos = {m: j for j, m in enumerate(cols)}
     mgr = np.full(paths, balance * share)
     enpf = np.full(paths, balance * (1 - share))
     price = np.ones(paths)
     contrib = np.zeros(paths)
-    nominal = np.empty((paths, months + 1))
-    real = np.empty((paths, months + 1))
-    cum_contrib = np.empty((paths, months + 1))
-    prices = np.empty((paths, months + 1))
-    nominal[:, 0], real[:, 0], cum_contrib[:, 0], prices[:, 0] = balance, balance, 0.0, 1.0
+    out = {k: np.empty((paths, len(cols))) for k in ("nominal", "real", "contributions", "price")}
+    out["nominal"][:, 0], out["real"][:, 0], out["contributions"][:, 0], out["price"][:, 0] = balance, balance, 0.0, 1.0
     for t in range(months):
-        price = price * (1 + pi[:, t])
+        i = idx[:, t]
+        price = price * (1 + infl[i])
         c = monthly_contribution * price                  # constant in real terms
-        mgr = mgr * (1 + rm[:, t])
-        enpf = enpf * (1 + re[:, t]) + c
+        mgr = mgr * (1 + r_mgr[i])
+        enpf = enpf * (1 + r_enpf[i]) + c
         contrib = contrib + c
-        nominal[:, t + 1] = mgr + enpf
-        real[:, t + 1] = (mgr + enpf) / price
-        cum_contrib[:, t + 1] = contrib
-        prices[:, t + 1] = price
-    return {"nominal": nominal, "real": real, "contributions": cum_contrib, "price": prices}
+        j = pos.get(t + 1)
+        if j is not None:
+            out["nominal"][:, j] = mgr + enpf
+            out["real"][:, j] = (mgr + enpf) / price
+            out["contributions"][:, j] = contrib
+            out["price"][:, j] = price
+    out["cols"] = cols
+    return out
 
 
-def percentile_table(values: np.ndarray, step: int = 12, age: int = 0) -> list[dict]:
-    """Percentiles across paths every `step` months (and at the last month), with the saver's age then."""
-    months = values.shape[1] - 1
-    cols = sorted(set(list(range(0, months + 1, step)) + [months]))
-    q = np.percentile(values[:, cols], PERCENTILES, axis=0)
+def percentile_table(values: np.ndarray, cols: list[int], age: int = 0) -> list[dict]:
+    """Percentiles across paths at the recorded months `cols`, with the saver's age then."""
+    q = np.percentile(values, PERCENTILES, axis=0)
     return [{"month": m, "age": age + m // 12, **{f"p{p}": float(q[i, j]) for i, p in enumerate(PERCENTILES)}}
             for j, m in enumerate(cols)]
 
@@ -93,8 +99,8 @@ def scenario(balance: float, salary: float, contribution_rate: float, age: int, 
         final_nom, final_real = sim["nominal"][:, -1], sim["real"][:, -1]
         out["options"][name] = {
             "share": s,
-            "nominal": percentile_table(sim["nominal"], age=age),
-            "real": percentile_table(sim["real"], age=age),
+            "nominal": percentile_table(sim["nominal"], sim["cols"], age=age),
+            "real": percentile_table(sim["real"], sim["cols"], age=age),
             "final_nominal": {f"p{p}": float(np.percentile(final_nom, p)) for p in PERCENTILES},
             "final_real": {f"p{p}": float(np.percentile(final_real, p)) for p in PERCENTILES},
             "contributions_nominal_median": float(np.median(sim["contributions"][:, -1])),

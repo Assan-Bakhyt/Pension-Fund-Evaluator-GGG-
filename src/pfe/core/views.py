@@ -33,6 +33,56 @@ def window_bounds(rets: dict, benchmark: str, preset_months) -> tuple:
     return start, end
 
 
+def coverage(rets: dict, keys) -> dict:
+    """{key: {first, last, months}} of each fund's monthly returns (None if no data)."""
+    out = {}
+    for k in keys:
+        r = rets.get(k)
+        out[k] = None if r is None or len(r) == 0 else {"first": str(r.index[0]), "last": str(r.index[-1]),
+                                                         "months": len(r)}
+    return out
+
+
+def common_window(rets: dict, keys, benchmark: str, preset_months) -> dict:
+    """
+    One window for every selected fund (product v3 §4): the months where the benchmark, the risk-free
+    rate, CPI and EVERY selected fund have a return, cut to the trailing preset. Never mixes windows.
+    `limited_by` names the selected fund with the latest start when it shortens the window, so the
+    screen can offer "drop it to get a longer window".
+    """
+    base = rets[benchmark].index.intersection(rets["rf"].index).intersection(rets["pi"].index)
+    idx = base
+    for k in keys:
+        if k != benchmark:
+            idx = idx.intersection(rets[k].index)
+    if len(idx) == 0:
+        raise ValueError("the selected funds have no month in common")
+    end = idx[-1]
+
+    def start_of(index):
+        index = index[index <= end]
+        return index[0] if preset_months is None else max(index[0], end - (preset_months - 1))
+
+    start = start_of(idx)
+    unrestricted = start_of(base)
+    limited_by = None
+    if start > unrestricted:
+        starts = {k: rets[k].index[0] for k in keys if k != benchmark}
+        limited_by = max(starts, key=lambda k: (starts[k], k))
+    months = int(((idx >= start) & (idx <= end)).sum())
+    return {"start": start, "end": end, "months": months, "limited_by": limited_by,
+            "unrestricted_start": str(unrestricted)}
+
+
+def _window(rets: dict, keys, benchmark: str, preset_months):
+    """(start, end, window dict): common window of `keys` if given, else the benchmark window (GA1)."""
+    if keys is None:
+        start, end = window_bounds(rets, benchmark, preset_months)
+        return start, end, None
+    w = common_window(rets, keys, benchmark, preset_months)
+    return w["start"], w["end"], {**w, "start": str(w["start"]), "end": str(w["end"])}
+
+
 def _clip(s: pd.Series, start, end) -> pd.Series:
     return s[(s.index >= start) & (s.index <= end)]
 
@@ -116,10 +166,10 @@ def honesty(rets: dict, manager: str, benchmark: str, start, end) -> dict:
 
 
 def split(frame: pd.DataFrame, manager: str, benchmark: str, preset_months, amount: float, share: float,
-          cpi_col: str, rf_col: str) -> dict:
+          cpi_col: str, rf_col: str, keys=None) -> dict:
     """Move only `share` of the savings to the manager (GA1 Week 8): one-off vs monthly rebalancing."""
-    rets = monthly_returns(frame, [benchmark, manager], cpi_col, rf_col)
-    start, end = window_bounds(rets, benchmark, preset_months)
+    rets = monthly_returns(frame, sorted({benchmark, manager, *(keys or [])}), cpi_col, rf_col)
+    start, end, _ = _window(rets, keys, benchmark, preset_months)
     df = _clip(pd.concat({"r": rets[manager], "b": rets[benchmark]}, axis=1).dropna(), start, end)
     sp = metrics.split_transfer(df["r"], df["b"], share, amount)
     return finite({"share": share, "amount": amount,
@@ -130,12 +180,20 @@ def split(frame: pd.DataFrame, manager: str, benchmark: str, preset_months, amou
                    "correlation": metrics.correlation(df["r"], df["b"]), **sp})
 
 
-def overview(frame: pd.DataFrame, manager: str, managers, benchmark: str, preset_months, mode: str, amount: float,
-             cpi_col: str, rf_col: str, boot: dict) -> dict:
-    rets = monthly_returns(frame, [benchmark] + list(managers), cpi_col, rf_col)
-    start, end = window_bounds(rets, benchmark, preset_months)
+def overview(frame: pd.DataFrame, manager, managers, benchmark: str, preset_months, mode: str, amount: float,
+             cpi_col: str, rf_col: str, boot: dict, selected=None) -> dict:
+    """
+    Compare screen. `managers`: the private managers compared (product v3: the ticked ones); `manager`:
+    the one the headline numbers are about (None = no private manager ticked). `selected` (ticked keys,
+    with the benchmark if ticked) switches on the common window of exactly those funds (v3 §4); None
+    keeps the GA1 behaviour (benchmark window, each manager on its own months) used by the annex.
+    """
+    managers = [k for k in managers if k != benchmark]
+    rets = monthly_returns(frame, [benchmark] + managers, cpi_col, rf_col)
+    start, end, window = _window(rets, None if selected is None else [benchmark] + managers, benchmark, preset_months)
+    shown = [benchmark] + managers if selected is None else [k for k in [benchmark] + managers if k in selected]
     series, annual = {}, {}
-    for k in [benchmark] + list(managers):
+    for k in shown:
         r = _mode(_clip(rets[k], start, end), rets["pi"], mode)
         if len(r) == 0:
             continue
@@ -144,10 +202,18 @@ def overview(frame: pd.DataFrame, manager: str, managers, benchmark: str, preset
         annual[k] = [{"year": int(y), "return": float(row["return"]), "months": int(row["months"])}
                      for y, row in cy.iterrows()]
 
+    m2 = m2_table(rets, managers, benchmark, start, end, **boot)
+    common = {"as_of": str(end), "window": window or {"start": str(start), "end": str(end)}, "mode": mode,
+              "amount": amount, "series": series, "annual": annual, "m2_all": m2,
+              "coverage": coverage(rets, [benchmark] + managers),
+              "specialists": specialists(rets, managers, benchmark, start, end)}
+    if manager is None:
+        bp = _clip(pd.concat({"b": rets[benchmark], "pi": rets["pi"]}, axis=1).dropna(), start, end)
+        return finite({**common, "kpi": None, "honesty": honesty(rets, benchmark, benchmark, start, end),
+                       "prices": _path(bp["pi"] * 0 if mode == "real" else bp["pi"], amount)})
     df = pd.concat({"r": rets[manager], "b": rets[benchmark], "rf": rets["rf"], "pi": rets["pi"]}, axis=1).dropna()
     df = _clip(df, start, end)
     r, b = _mode(df["r"], df["pi"], mode), _mode(df["b"], df["pi"], mode)
-    m2 = m2_table(rets, managers, benchmark, start, end, **boot)
     # Real M² (F4): manager, ENPF and the risk-free rate all in today's prices, same months
     real_rf = metrics.real_returns(df["rf"], df["pi"])
     m2_real = metrics.m_squared(_real(df, "r"), _real(df, "b"), real_rf)
@@ -164,10 +230,7 @@ def overview(frame: pd.DataFrame, manager: str, managers, benchmark: str, preset
         "m2": m2.get(manager), "m2_real": m2_real,
         "prices_final": prices[-1]["value"],
     }
-    return finite({"as_of": str(end), "window": {"start": str(start), "end": str(end)}, "mode": mode,
-                   "amount": amount, "series": series, "annual": annual, "kpi": kpi, "m2_all": m2, "prices": prices,
-                   "specialists": specialists(rets, managers, benchmark, start, end),
-                   "honesty": honesty(rets, manager, benchmark, start, end)})
+    return finite({**common, "kpi": kpi, "prices": prices, "honesty": honesty(rets, manager, benchmark, start, end)})
 
 
 # ---------------------------------------------------------------------
@@ -185,9 +248,9 @@ def _fall(r: pd.Series, amount: float) -> dict:
 
 
 def risk(frame: pd.DataFrame, manager: str, benchmark: str, preset_months, amount: float,
-         cpi_col: str, rf_col: str, risk_bands, level: float = 0.05) -> dict:
-    rets = monthly_returns(frame, [benchmark, manager], cpi_col, rf_col)
-    start, end = window_bounds(rets, benchmark, preset_months)
+         cpi_col: str, rf_col: str, risk_bands, level: float = 0.05, keys=None) -> dict:
+    rets = monthly_returns(frame, sorted({benchmark, manager, *(keys or [])}), cpi_col, rf_col)
+    start, end, _ = _window(rets, keys, benchmark, preset_months)
     df = _clip(pd.concat({"r": rets[manager], "b": rets[benchmark], "rf": rets["rf"], "pi": rets["pi"]},
                          axis=1).dropna(), start, end)
     out = {"as_of": str(end), "window": {"start": str(df.index[0]), "end": str(df.index[-1]), "months": len(df)},
@@ -262,3 +325,44 @@ def forecast(frame: pd.DataFrame, manager: str, benchmark: str, cpi_col: str, rf
     res["inputs"] = inputs
     res["paths"], res["seed"], res["block_months"] = cfg["paths"], cfg["seed"], cfg["block_months"]
     return finite(res)
+
+
+# ---------------------------------------------------------------------
+# Screen — Pension mix (product v3 §5) — HYPOTHETICAL, not GA2 evidence
+# ---------------------------------------------------------------------
+
+def mix(frame: pd.DataFrame, weights_pct: dict, keys, benchmark: str, preset_months, amount: float,
+        cpi_col: str, rf_col: str, boot: dict, rebalance: str = "none", locked=frozenset(),
+        available=None, example: dict | None = None) -> dict:
+    """
+    The saver's mix on the common window of the ticked funds and every fund with a weight (§4, §5.2).
+    `weights_pct`: {private manager: % of savings} as typed by the saver; ENPF/NBK gets the remainder. `available`: ticked funds that can
+    receive savings (for the presets); `example`: the team's example preset, offered only if all of it is available.
+    """
+    from pfe.core import mix as mx
+    w = mx.full_weights(mx.from_percent(weights_pct), benchmark, locked)
+    funds = list(dict.fromkeys([benchmark, *(keys or []), *w]))
+    rets = monthly_returns(frame, funds, cpi_col, rf_col)
+    win = common_window(rets, funds, benchmark, preset_months)
+    start, end = win["start"], win["end"]
+    held = [k for k in funds if w.get(k, 0) > 0] or [benchmark]
+    if benchmark not in held:
+        held = [benchmark] + held
+    df = _clip(pd.concat({k: rets[k] for k in held} | {"rf": rets["rf"], "pi": rets["pi"]}, axis=1).dropna(), start, end)
+    if len(df) < 2:
+        raise ValueError("too few common months for a mix")
+    res = mx.evaluate(df[held], df["rf"], df["pi"], {k: w.get(k, 0.0) for k in held}, benchmark, amount, rebalance, boot)
+    r = res.pop("returns")
+    avail = [k for k in (available or []) if k not in locked]
+    presets = {"all_benchmark": {}, "equal": mx.to_percent(mx.equal_split(avail, benchmark))}
+    if example and all(k in avail for k in example):
+        presets["example"] = mx.to_percent(example)
+    return finite({
+        **res,
+        "weights": w, "weights_pct": mx.to_percent(w), "remainder": w[benchmark],
+        "remainder_pct": mx.to_percent(w)[benchmark], "amount": amount, "as_of": str(end),
+        "component_paths": {k: _path(df[k], amount) for k in held},
+        "window": {**win, "start": str(start), "end": str(end)},
+        "path": _path(r, amount), "path_real": _path(metrics.real_returns(r, df["pi"]), amount),
+        "presets": presets, "hypothetical": True,
+    })

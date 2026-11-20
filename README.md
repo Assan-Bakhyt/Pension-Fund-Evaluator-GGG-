@@ -60,6 +60,13 @@ npm run dev                                       # live reload; proxies /api to
 | `data/raw/` · `evidence/` · `trials.csv` | Data / Evidence | Raw official files · generated evidence · append-only trial ledger |
 | `annex/` · `docs/` | Checks / Docs | Hand-verification workbook · METHODS.md, briefs |
 
+## Updating the register of managers (no code changes)
+
+When ENPF changes the register (a new manager, a closure, new age limits):
+1. Save the new screenshot or PDF to `data/raw/registry/` (legal documents to `data/raw/legal/`) with the pull date in the name.
+2. Edit `config/ipm_registry.yaml` (managers, colours, `transfer_status`, `age_limits`) and `config/pension_rules.yaml` (legal facts with `source` and `as_of`).
+3. Set `verified: true` only after checking the source, then run `pytest` (the register is validated: unique ids and colours, sources present).
+
 ## API keys
 
 None: ENPF, stat.gov.kz and nationalbank.kz data are public.

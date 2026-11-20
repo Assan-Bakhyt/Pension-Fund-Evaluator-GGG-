@@ -124,3 +124,15 @@ Category mapping (raw ENPF label → display class; `config/composition_classes.
 
 Note: "Депозиты НБРК" are placements with the central bank inside the pension portfolio, not a bank-deposit comparison.
 Data problem: a manager can run more than one portfolio (e.g. "(Умеренный)", "(Консервативный)"); the portfolio shown is the one behind the same id as the unit values. Survivorship / news: ENPF announced the termination of its contract with Halyk Global Markets (kapital.kz, 2026) — **[team: check the date and how HGM's series and transfers are treated]**.
+
+## 9. Register of managers and legal facts (product v3)
+
+| File | Source | As of | Verified |
+|---|---|---|---|
+| `config/ipm_registry.yaml` | enpf.kz → Services → Register of investment portfolio managers; screenshot to be saved as `data/raw/registry/enpf_ipm_register_2026-11-20.png` (**not in the repo yet**) | 2026-11-20 | no — the team checks every entry |
+| `config/pension_rules.yaml` | ENPF press release (100% transfer), ENPF instruction (several IPMs), red notes in the register; PDFs to be saved in `data/raw/legal/` (**not in the repo yet**) | 2026-11-20 | no |
+
+- Tansar Capital's age limits (men < 60, women < 58) are a team statement of 2026-11-20: the red note is cut off in the screenshot.
+- The percentage column of the register (`fee_by_period`) is **not displayed**: its meaning (share of investment income or of assets) is not confirmed.
+- Return series per company and their coverage are shown on each company card (from `/api/meta`). Tansar Capital: May 2026 – Sep 2026, 5 monthly returns.
+- The app states that unit values are net of manager fees; **the team must confirm this against the ENPF methodology** (open question v3 §2.3).

@@ -36,6 +36,7 @@ import pandas as pd
 import requests
 
 from pfe import config
+from pfe.data import registry
 from pfe.data.validate import (CPI_INDEX_RANGE, DEPOSIT_RATE_RANGE, DataValidationError, check_fresh_and_consistent,
                                check_monthly, check_unit_values, missing_months)
 
@@ -76,8 +77,9 @@ BASE_RATE_FILE = "nbk_base_rate.json"
 # Column of the monthly frame holding the risk-free rate (NBK base rate, % per year)
 RF_COL = "base_rate_pct"
 
-# Funds whose portfolio composition is shown (F7): the benchmark and the managers in the selector
-COMPOSITION_KEYS = [config.BENCHMARK] + list(config.CHOICES)
+# Funds whose portfolio composition is shown (F7): the benchmark and every manager in the register
+# (config/ipm_registry.yaml); a manager without saved files is reported as missing, never estimated.
+COMPOSITION_KEYS = [config.BENCHMARK] + [k for k in registry.manager_keys() if k not in config.COMPOSITION_NOT_COLLECTED]
 
 
 def enpf_file(key: str) -> str:

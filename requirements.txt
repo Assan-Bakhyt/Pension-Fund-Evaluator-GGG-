@@ -9,3 +9,4 @@ httpx
 pytest
 python-dotenv
 -e .
+pyyaml>=6

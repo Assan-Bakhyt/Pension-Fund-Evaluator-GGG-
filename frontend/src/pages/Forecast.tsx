@@ -4,11 +4,14 @@ import { api, type FcOption, type Forecast as F, type ForecastIn } from "../api"
 import { AccentCard, Badge, Card, ErrorBox, Loading, NumberField, PageHeader, Segmented, SelectField, Stat, Table } from "../components/ui";
 import { grouped, kzt, kztShort, month, pct } from "../format";
 import { useT } from "../i18n";
+import { Unverified, useEntities, useRegText } from "../entities";
 import { useChoices } from "../state";
 import { useTheme } from "../theme";
 
-function Fan({ opt, base, unit }: { opt: FcOption; base: FcOption; unit: "nominal" | "real" }) {
+function Fan({ opt, base, unit, mk }: { opt: FcOption; base: FcOption; unit: "nominal" | "real"; mk: string }) {
   const { colors } = useTheme();
+  const { colour } = useEntities();
+  const { meta } = useChoices();
   const t = useT();
   const rows = useMemo(() => opt[unit].map((r, i) => ({
     age: r.age, outer: [r.p5, r.p95], inner: [r.p25, r.p75], p50: r.p50, enpf: base[unit][i]?.p50,
@@ -24,10 +27,10 @@ function Fan({ opt, base, unit }: { opt: FcOption; base: FcOption; unit: "nomina
         <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 }}
           labelFormatter={(a) => t.fc.ageTick(a)}
           formatter={(v: number | number[], k: string) => [Array.isArray(v) ? `${kztShort(v[0])} – ${kztShort(v[1])}` : kztShort(v), names[k] ?? k]} />
-        <Area dataKey="outer" stroke="none" fill={colors.fan} fillOpacity={0.12} isAnimationActive={false} />
-        <Area dataKey="inner" stroke="none" fill={colors.fan} fillOpacity={0.22} isAnimationActive={false} />
-        <Line dataKey="p50" stroke={colors.manager} strokeWidth={2.4} dot={false} isAnimationActive={false} />
-        <Line dataKey="enpf" stroke={colors.benchmark} strokeWidth={1.8} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+        <Area dataKey="outer" stroke="none" fill={colour(mk)} fillOpacity={0.12} isAnimationActive={false} />
+        <Area dataKey="inner" stroke="none" fill={colour(mk)} fillOpacity={0.22} isAnimationActive={false} />
+        <Line dataKey="p50" stroke={colour(mk)} strokeWidth={2.4} dot={false} isAnimationActive={false} />
+        <Line dataKey="enpf" stroke={colour(meta.benchmark.key)} strokeWidth={2.6} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
   );
@@ -37,7 +40,11 @@ export default function Forecast() {
   const { meta, choices } = useChoices();
   const t = useT();
   const b = t.common.bench;
-  const [inp, setInp] = useState<ForecastIn>({ manager: choices.manager, age: 35, retire_age: 63, balance: choices.amount,
+  const lim = meta.forecast_limits;
+  const text = useRegText();
+  const rule = meta.transfer_rule;
+  const startAge = choices.age != null && choices.age >= lim.min_age && choices.age < lim.max_retire_age ? choices.age : 35;
+  const [inp, setInp] = useState<ForecastIn>({ manager: choices.manager, age: startAge, retire_age: Math.max(63, startAge + 1), balance: choices.amount,
     salary: 400_000, contribution_rate: 0.1, share: 0.5 });
   const [unit, setUnit] = useState<"nominal" | "real">("real");
   const [res, setRes] = useState<{ data?: F; error?: unknown; loading: boolean }>({ loading: false });
@@ -64,8 +71,8 @@ export default function Forecast() {
       <Card as="section">
         <form onSubmit={run} className="flex flex-col gap-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <NumberField label={t.fc.age} value={inp.age} min={16} max={80} onChange={(v) => set({ age: v })} suffix={t.fc.years} />
-            <NumberField label={t.fc.retire} value={inp.retire_age} min={17} max={90} onChange={(v) => set({ retire_age: v })} suffix={t.fc.years} />
+            <NumberField label={t.fc.age} value={inp.age} min={lim.min_age} max={lim.max_retire_age - 1} onChange={(v) => set({ age: v })} suffix={t.fc.years} />
+            <NumberField label={t.fc.retire} value={inp.retire_age} min={lim.min_age + 1} max={lim.max_retire_age} onChange={(v) => set({ retire_age: v })} suffix={t.fc.years} />
             <NumberField label={t.fc.balance} value={inp.balance} min={0} onChange={(v) => set({ balance: v })} suffix="₸" />
             <NumberField label={t.fc.salary} value={inp.salary} min={0} onChange={(v) => set({ salary: v })} suffix="₸" />
             <NumberField label={t.fc.rate} value={Math.round(inp.contribution_rate * 1000) / 10} min={0} max={50}
@@ -78,7 +85,7 @@ export default function Forecast() {
               <input id="share" type="range" min={0} max={1} step={0.05} value={inp.share} onChange={(e) => set({ share: Number(e.target.value) })} className="min-h-10" />
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-steel">{t.fc.transfer}</p>
+          <p className="text-xs leading-relaxed text-steel">{text(rule.statement, rule.statement_i18n)}{!rule.verified && <Unverified />} {t.fc.transfer}</p>
           <div><button type="submit" className="min-h-11 rounded-ui bg-navy px-5 text-sm font-medium text-navy-fg shadow-btn hover:opacity-90">{t.fc.run("10 000")}</button></div>
         </form>
       </Card>
@@ -97,7 +104,7 @@ export default function Forecast() {
               <Segmented label={t.fc.amounts} value={unit} onChange={setUnit}
                 options={[{ value: "real", label: t.fc.todayPrices }, { value: "nominal", label: t.fc.nominal }]} />
             </div>
-            <Fan opt={w} base={bo} unit={unit} />
+            <Fan opt={w} base={bo} unit={unit} mk={inp.manager} />
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">
               <span>{t.fc.fanLegend(name, b)}</span>
             </div>
