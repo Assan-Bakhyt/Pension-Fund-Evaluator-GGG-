@@ -20,6 +20,11 @@
   --color-seafoam-600: #44b48b;
   --color-seafoam-400: #94efb7;
   --color-orange: #ec652b;
+  --color-orange-strong: #c94f1c;   /* the same orange one tone darker: white text on it passes 4.5:1 (on #ec652b only 3.2:1) */
+
+  /* Small text (explanations, fund types, sources, footer) is 13px, not 12px, for readability */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
   --color-peach: #f2936b;
   --color-subtle: var(--c-subtle);
   --color-warn: var(--c-warn);
@@ -68,6 +73,10 @@ html, body { background: var(--c-canvas); color: var(--c-ink-2); }
 body { margin: 0; font-family: var(--font-sans); font-feature-settings: "cv11" 1; -webkit-font-smoothing: antialiased; }
 
 .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+
+/* Horizontally scrollable rows (the menu on phones) without a visible scrollbar */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
 h1, h2, h3 { color: var(--c-ink); letter-spacing: -0.02em; }
 
 /* Theme switch: the new theme grows as a circle from the button (View Transitions API) */
@@ -92,12 +101,34 @@ html { scroll-behavior: smooth; }
 .skeleton { background: linear-gradient(90deg, var(--c-subtle) 0%, var(--c-line) 50%, var(--c-subtle) 100%);
             background-size: 800px 100%; animation: shimmer 1.4s linear infinite; }
 
-input[type="range"] { accent-color: var(--c-navy); }
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
 }
 
-input[type="range"] { accent-color: var(--c-navy); }
-:focus-visible { outline: 2px solid var(--c-seafoam); outline-offset: 2px; border-radius: 6px; }
+/* In the base layer, so a component can replace it (fields with a ₸ sign ring their whole frame instead) */
+@layer base { :focus-visible { outline: 2px solid var(--c-seafoam); outline-offset: 2px; border-radius: 6px; } }
+
+/* Dark theme: cards are told apart by their background and border; a shadow is invisible there, so none */
+[data-theme="dark"] .shadow-sm, [data-theme="dark"] .shadow-md, [data-theme="dark"] .shadow-btn { box-shadow: none; }
+
+/* Number fields: no tiny spinner arrows (typing is easier); hints in empty fields in a readable grey */
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input::placeholder { color: var(--c-steel); opacity: 1; }
+
+/* Sliders: an 8px track filled up to the thumb (--fill is set by the Range component), a 24px thumb */
+.range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 8px; border-radius: 999px;
+  background: linear-gradient(to right, var(--c-ink) var(--fill, 0%), var(--c-line) var(--fill, 0%)); }
+.range::-moz-range-track { height: 8px; border-radius: 999px; background: var(--c-line); }
+.range::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--c-ink); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -8px; border-radius: 50%;
+  background: var(--c-card); border: 2px solid var(--c-ink); box-shadow: 0 1px 3px rgba(17, 26, 74, .25); }
+.range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--c-card); border: 2px solid var(--c-ink); }
+.range:disabled { opacity: .4; cursor: not-allowed; }
+
+/* Phone menu: the last visible item fades out to show the row scrolls sideways */
+@media (max-width: 767px) {
+  .nav-fade { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+}

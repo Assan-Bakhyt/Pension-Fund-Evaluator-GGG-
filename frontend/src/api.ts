@@ -123,6 +123,29 @@ export class Refused extends Error {
   constructor(message: string, public code: string) { super(message); }
 }
 
+export type StratSummary = { vol: number; real_cagr: number; cagr: number; mdd: number; sharpe: number; sharpe_se: number;
+  sortino: number; months: number; final_kzt: number; path: Point[]; path_real: Point[] };
+export type StratDecision = { decision: string; effective: string; weights: Record<string, number> | null;
+  feasible: boolean; executed: boolean; turnover: number };
+export type Strategy = {
+  today: {
+    as_of: string; window: { start: string; end: string; months: number }; feasible: boolean; fallback: boolean;
+    funds: string[]; excluded: { key: string; reason: "not_allowed" | "short_history" }[];
+    weights: Record<string, number>; weights_pct: Record<string, number>; kzt: Record<string, number>;
+    vol: number; vol_benchmark: number; real_return: number; real_return_benchmark: number;
+    real_return_by_fund: Record<string, number>; shrinkage: number; amount: number;
+  };
+  backtest: {
+    window: { start: string; end: string; months: number }; test_locked: boolean;
+    portfolios: Record<"strategy" | "benchmark" | "equal" | "gmv", StratSummary>;
+    objectives: { vol_below_benchmark: boolean; real_cagr_nonnegative: boolean };
+    decisions: StratDecision[]; sharpe_diff: Interval;
+  };
+  params: { version: string; lookback: number; lookback_neighbours: number[]; covariance: string; real_floor: number;
+    min_history: number; rebalance_every: number; execution_delay: number };
+  windows: Record<string, [string, string]>; costs: number[]; benchmark: string; excluded_by_register: string[];
+};
+
 export type EBlock = { title: string; status: "ok" | "awaiting_rule"; [k: string]: unknown };
 export type RuleLab = {
   status: "ok" | "rule_not_defined";
@@ -155,6 +178,8 @@ export const api = {
   eligibility: (q: { age: number | null; sex: string }) =>
     get<Eligibility>(`/api/eligibility?${params({ age: q.age == null ? null : String(q.age), sex: q.sex })}`),
   composition: () => get<Composition>("/api/composition"),
+  strategy: (q: { age: number | null; sex: string; amount: number }) =>
+    get<Strategy>(`/api/strategy?${params({ age: q.age == null ? null : String(q.age), sex: q.sex, amount: String(q.amount) })}`),
   rulelab: () => get<RuleLab>("/api/rulelab"),
   trials: () => get<Trials>("/api/trials"),
   mix: async (body: MixIn): Promise<Mix> => {

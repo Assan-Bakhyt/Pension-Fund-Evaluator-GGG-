@@ -9,6 +9,8 @@ export type Choices = {
   manager: string; amount: number; window: string;
   age: number | null; sex: Sex; selected: string[];
   mix: Record<string, number>;          // pension mix: private manager -> % typed by the saver (ENPF/NBK gets the rest)
+  salary: number; retireAge: number | null;   // "at retirement" step and the Forecast page (null = default for the age)
+  autoPicked: boolean;                  // available companies were ticked once, after the age was first entered
 };
 type Ctx = { meta: Meta; choices: Choices; set: (c: Partial<Choices>) => void; toggle: (key: string) => void };
 const ChoicesContext = createContext<Ctx | null>(null);
@@ -24,7 +26,7 @@ export function ChoicesProvider({ meta, children }: { meta: Meta; children: Reac
     manager: meta.managers[0].key, amount: 3_000_000, window: meta.default_window,
     age: null, sex: "unspecified",
     selected: meta.entities.filter((e) => e.default_selected).map((e) => e.data_key),
-    mix: {},
+    mix: {}, salary: 400_000, retireAge: null, autoPicked: false,
   }));
   const ipm = new Set(meta.managers.map((m) => m.key));
 
@@ -64,6 +66,18 @@ export function useMixRequest(allocatable: (k: string) => boolean) {
     .map((k) => [k, choices.mix[k]]));
   return { weights_pct, keys, window: choices.window, amount: choices.amount, age: choices.age, sex: choices.sex,
            rebalance: "none" as const, active: Object.keys(weights_pct).length > 0 };
+}
+
+/** Retirement age shown in the inputs: the saver's choice, else 63 (the Forecast default) or the next year of age. */
+export function retireAgeFor(age: number, chosen: number | null, max: number) {
+  return Math.min(max, chosen ?? Math.max(63, age + 1));
+}
+
+/** The value, but only after it stopped changing for `ms` (typing a number does not fire a request per key). */
+export function useDebounced<T>(value: T, ms = 250) {
+  const [v, setV] = useState(value);
+  useEffect(() => { const id = setTimeout(() => setV(value), ms); return () => clearTimeout(id); }, [value, ms]);
+  return v;
 }
 
 /** Load async data; re-runs when `deps` change. Errors are shown, never hidden. */

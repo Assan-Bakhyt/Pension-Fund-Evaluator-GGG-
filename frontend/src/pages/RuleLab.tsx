@@ -74,7 +74,7 @@ function E7({ b }: { b: EBlock }) {
   return (
     <dl className="num grid grid-cols-2 gap-3 text-sm">
       {t.lab.e7.map((k, i) => (
-        <div key={k}><dt className="text-xs text-steel">{k}</dt><dd className="m-0 text-[20px] font-medium text-seafoam">{values[i]}</dd></div>))}
+        <div key={k}><dt className="text-xs text-steel">{k}</dt><dd className="m-0 text-[20px] font-medium text-ink">{values[i]}</dd></div>))}
     </dl>
   );
 }
