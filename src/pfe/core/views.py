@@ -366,3 +366,65 @@ def mix(frame: pd.DataFrame, weights_pct: dict, keys, benchmark: str, preset_mon
         "path": _path(r, amount), "path_real": _path(metrics.real_returns(r, df["pi"]), amount),
         "presets": presets, "hypothetical": True,
     })
+
+
+# ---------------------------------------------------------------------
+# Screen — Strategy (B1): today's recommended split and how the rule did on past months
+# ---------------------------------------------------------------------
+
+def strategy_inputs(frame: pd.DataFrame, funds: list, cpi_col: str, rf_col: str, start) -> tuple:
+    """(returns: months × funds, inflation, risk-free) from `start` on, on the months where the benchmark
+    (funds[0]), CPI and the risk-free rate all exist."""
+    rets = pd.DataFrame({k: metrics.returns(frame[k].dropna()) for k in funds})
+    pi = metrics.inflation(frame[cpi_col].dropna())
+    rf = metrics.monthly_rf(frame[rf_col].dropna())
+    keep = rets[funds[0]].notna() & rets.index.isin(pi.index) & rets.index.isin(rf.index) \
+        & (rets.index >= pd.Period(start, freq="M"))
+    return rets.loc[keep], pi, rf
+
+
+def strategy_today(rets: pd.DataFrame, pi: pd.Series, benchmark: str, allowed, cfg: dict, amount: float) -> dict:
+    """
+    The decision the rule makes now, from the latest `lookback` months, over the funds this saver may hold.
+    No feasible split -> Do Nothing (everything stays with the benchmark).
+    """
+    from pfe.core import strategy as st
+    t = rets.index[-1]
+    with_data = st.eligible(rets, t, cfg["lookback"], cfg["min_history"])
+    keys = [k for k in rets.columns if k in with_data and (k == benchmark or k in allowed)]
+    window = rets.loc[rets.index <= t, keys].tail(cfg["lookback"])
+    d = st.target_weights(window, pi, "constrained", cfg["covariance"], cfg["real_floor"])
+    w = d["weights"] if d["feasible"] else {benchmark: 1.0}
+    vec = [w.get(k, 0.0) for k in keys]
+    mu = d["mu_real"]
+    b = keys.index(benchmark)
+    excluded = [{"key": k, "reason": "not_allowed" if (k != benchmark and k not in allowed) else "short_history"}
+                for k in rets.columns if k not in keys]
+    order = sorted(keys, key=lambda k: -w.get(k, 0.0))
+    return finite({
+        "as_of": str(t), "window": {"start": str(window.index[0]), "end": str(window.index[-1]), "months": len(window)},
+        "feasible": d["feasible"], "fallback": not d["feasible"], "funds": order, "excluded": excluded,
+        "weights": {k: w.get(k, 0.0) for k in order},
+        "weights_pct": {k: round(w.get(k, 0.0) * 100, 1) for k in order},
+        "kzt": {k: amount * w.get(k, 0.0) for k in order},
+        "vol": st.portfolio_vol(vec, d["cov"]), "vol_benchmark": st.portfolio_vol([float(i == b) for i in range(len(keys))], d["cov"]),
+        "real_return": (1 + sum(mu[k] * w.get(k, 0.0) for k in keys)) ** 12 - 1,
+        "real_return_benchmark": (1 + mu[benchmark]) ** 12 - 1,
+        "real_return_by_fund": {k: (1 + mu[k]) ** 12 - 1 for k in order},
+        "shrinkage": d["shrinkage"], "amount": amount,
+    })
+
+
+def strategy_backtest(evidence_pack: dict, rf: pd.Series, pi: pd.Series, amount: float, test_locked: bool) -> dict:
+    """The strategy and its benchmarks on the evaluation months, in tenge (same runs as the evidence pack E1)."""
+    from pfe.core import strategy as st
+    runs = evidence_pack["runs"]
+    out = {}
+    for name, r in runs.items():
+        g = r["frame"]["gross"]
+        out[name] = {**st.summary(g, rf, pi, amount), "path": _path(g, amount),
+                     "path_real": _path(metrics.real_returns(g, pi.reindex(g.index)), amount)}
+    e1 = evidence_pack["blocks"]["E1"]
+    return finite({"window": evidence_pack["window"], "test_locked": test_locked, "portfolios": out,
+                   "objectives": e1["objectives"], "decisions": e1["decisions"],
+                   "sharpe_diff": evidence_pack["blocks"]["E2"]})

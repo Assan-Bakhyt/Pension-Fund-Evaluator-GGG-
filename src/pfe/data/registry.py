@@ -115,6 +115,13 @@ def manager_keys(reg: dict | None = None) -> list[str]:
     return [e["data_key"] for e in entities(reg) if e["kind"] == "ipm"]
 
 
+def strategy_universe(exclude_status, reg: dict | None = None) -> list[str]:
+    """Funds the strategy B1 may hold: the benchmark plus every IPM whose register status is not excluded
+    (Halyk Global Markets: closed to new transfers). Short histories are excluded later, by the data (min history)."""
+    return [benchmark_key(reg)] + [e["data_key"] for e in entities(reg)
+                                   if e["kind"] == "ipm" and e["transfer_status"] not in exclude_status]
+
+
 def labels(reg: dict | None = None) -> dict:
     return {e["data_key"]: e["display_name"] for e in entities(reg)}
 

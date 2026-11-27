@@ -112,18 +112,34 @@ FORECAST = {
 # Transfer limits: config/pension_rules.yaml (fact transfer_up_to_100pct). No minimum-sufficiency threshold.
 
 # ---------------------------------------------------------------------
-# GA2 Rule Lab settings — filled by the team, frozen at gate G2 (tag freeze-w13).
-# Any change after the freeze: declare in DECISIONS.md and log as a trial.
+# GA2 Rule Lab settings — the team's strategy B1 (docs/brief/B1 — Rule Card- Investment Strategy.pdf,
+# RULE_CARD.md). Frozen at gate G2 (tag freeze-w13): any later change is declared in DECISIONS.md and
+# logged as a trial.
 # ---------------------------------------------------------------------
 RULE = {
-    "rule_version": None,      # e.g. "v1"
-    "param": None,             # the rule parameter (see RULE_CARD.md R7)
+    "rule_version": "B1-v1",   # Inflation-Aware Minimum Variance Pension Allocation under Regulatory Constraints
+    "param": 24,               # look-back months (R7); neighbours 12 and 36 (E5)
 }
-WINDOWS = {                    # E6: chronological train / validation / test (months, "YYYY-MM")
-    "train": (None, None),
-    "validation": (None, None),
-    "test": (None, None),
+STRATEGY = {                   # B1 R3–R7 (pfe.core.strategy); DECISIONS #36–#41
+    "data_start": "2021-04",           # first monthly return used (R2: April 2021 – August 2026)
+    "lookback": 24,                    # months of history behind each decision (R3.1)
+    "lookback_neighbours": [12, 24, 36],   # robustness (R7, E5)
+    "covariance": "ledoit_wolf",       # Ledoit & Wolf (2004), constant-correlation target (R3.2)
+    "covariance_compare": "sample",    # comparison (R3.2, E5)
+    "real_floor": 0.0,                 # expected real return (historical real mean) >= 0 (R3.4)
+    "min_history": 24,                 # months of returns a fund needs before it can be held (R2)
+    "rebalance_every": 12,             # annual re-assessment: the law limits changes of manager (R5)
+    "execution_delay": 0,              # extra months between decision and transfer — NOT YET APPROVED (B1 R5)
+    "first_decision": "2023-03",       # end of the warm-up (R7 split): first weights for Apr 2023
+    "exclude_status": ["closed_to_new_transfers"],   # Halyk Global Markets (R2, register)
 }
-COSTS = [0.0, 0.0025, 0.005, 0.01]   # E3: cost c per unit of position change (0%, 0.25%, 0.5%, 1%) — DECISIONS #24
-TEST_OPENED = []               # E6: dates the test period was opened (the team appends; also in DECISIONS.md)
-E4_STARTS = []                 # E4: >= 3 start dates "YYYY-MM" (team, before results)
+WINDOWS = {                    # E6: chronological warm-up / train / validation / test (B1, "Balanced split 24/12/12/17")
+    "warmup": ("2021-04", "2023-03"),
+    "train": ("2023-04", "2024-03"),
+    "validation": ("2024-04", "2025-03"),
+    "test": ("2025-04", "2026-08"),
+}
+COSTS = [0.0, 0.001, 0.005]    # E3: cost c per unit of one-way turnover: base 0%, stress 0.1% and 0.5% (B1) — DECISIONS #39
+TEST_OPENED = []               # E6: dates the test period was opened (the TEAM appends; also in DECISIONS.md).
+                               # While empty, no return of the test months is used in any backtest or evidence.
+E4_STARTS = []                 # not used since B1: E4 = the train, validation and train+validation sub-windows

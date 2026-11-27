@@ -25,7 +25,7 @@ from pfe.core import eligibility as elig
 from pfe.core import views
 from pfe.core import rule as rule_module
 from pfe.data import enpf, registry, trials
-from pfe.data.rulelab import build_rule_lab
+from pfe.data.rulelab import build_rule_lab, strategy_cfg, strategy_data, strategy_pack
 
 DIST = config.ROOT / "frontend" / "dist"
 BOOT = {"block": config.BOOTSTRAP_BLOCK, "draws": config.BOOTSTRAP_DRAWS,
@@ -193,6 +193,40 @@ def risk(manager: str = "BCC", keys: str | None = None, window: str = config.DEF
          amount: float = Query(1_000_000, gt=0)):
     m = _manager(manager)
     return _common(_risk, enpf.snapshot_signature(), m, _with_focus(m, _keys(keys)), window, float(amount))
+
+
+@functools.lru_cache(maxsize=2)
+def _strategy_pack(sig):
+    frame, *_ = _snapshot(sig)
+    return strategy_pack(frame)
+
+
+@functools.lru_cache(maxsize=64)
+def _strategy(sig, age, sex, amount):
+    frame, *_ = _snapshot(sig)
+    rets, pi, rf, bench = strategy_data(frame)
+    statuses = eligibility(age, sex, None)["statuses"]
+    allowed = {k for k, s in statuses.items() if s["allocatable"]}
+    pack = _strategy_pack(sig)
+    cfg = strategy_cfg()
+    return {
+        "today": views.strategy_today(rets, pi, bench, allowed, cfg, amount),
+        "backtest": views.strategy_backtest(pack, rf, pi, amount, test_locked=not config.TEST_OPENED),
+        "params": {k: cfg[k] for k in ("version", "lookback", "lookback_neighbours", "covariance", "real_floor",
+                                       "min_history", "rebalance_every", "execution_delay")},
+        "windows": config.WINDOWS, "costs": config.COSTS, "benchmark": bench,
+        "excluded_by_register": [e["data_key"] for e in registry.entities()
+                                 if e["kind"] == "ipm" and e["transfer_status"] in cfg["exclude_status"]],
+    }
+
+
+@app.get("/api/strategy")
+def strategy(age: int | None = Query(None, ge=18, le=100),
+             sex: str = Query("unspecified", pattern="^(male|female|unspecified)$"),
+             amount: float = Query(1_000_000, gt=0)):
+    """The team's strategy B1: today's recommended split for this saver + how the rule did on past months
+    (train + validation while the test period is closed). Not advice; historical data, not a forecast."""
+    return _strategy(enpf.snapshot_signature(), age, sex, float(amount))
 
 
 @app.get("/api/composition")

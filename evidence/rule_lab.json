@@ -1,44 +1,44 @@
 {
-  "status": "rule_not_defined",
+  "status": "ok",
   "rule_card": {
     "R1": {
       "title": "Question",
-      "text": "",
+      "text": "Inflation-Aware Minimum Variance Pension Allocation under Regulatory Constraints.\nHow should pension savings be allocated between the National Bank of Kazakhstan and private investment portfolio managers to minimize portfolio volatility and preserve purchasing power under regulatory constraints?\nMain objectives of the strategy: risk minimization; inflation protection; regulatory compliance.",
       "red": false
     },
     "R2": {
       "title": "Universe and data (source, frequency, dates, price type)",
-      "text": "",
+      "text": "Include: НБ РК (ENPF), BCC Invest, Alatau City Invest, Centras Securities, Halyk Finance.\nHalyk Global Markets — excluded (contract is over). Tansar Capital — temporarily excluded (little data).\nWe exclude Tansar not because the company is worse than the others, but because there is not enough data to make a reliable risk assessment. Excluding HGM from the entire historical sample limits the study to the current composition of management and creates the risk of survivorship bias.\nPeriod April 2021 – August 2026; monthly; 65 observations; pension returns: ENPF API unit values; inflation: Bureau of National Statistics; minimum history 24 months.\nRisk-free rate: NBK base rate (DECISIONS #19). Note: B1 says \"NBK deposit rate as proxy\"; instructor feedback F1 forbids a deposit rate even as the risk-free rate, so the team kept the base rate (decision 2026-11-27) — the team should update B1 and the Product Card.",
       "red": false
     },
     "R3": {
       "title": "Signal (formula at close of t)",
-      "text": "",
+      "text": "To determine the optimal distribution of savings, we use four main methods.\n3.1 Rolling look-back — 24 months: we analyse the previous two years to make a decision for the next year. The main parameter is 24 months; additionally we check 12 and 36 months.\n3.2 Ledoit–Wolf shrinkage — risk estimate: to determine the weights we need the volatility of the managers and the relationship between their returns. We have little historical data; this method reduces covariance estimation errors and potentially gives more stable weights. Sample covariance is used for comparative testing.\n3.3 Historical real mean: instead of forecasting returns and inflation separately, we compute the historical real return r_real = (1 + r_nominal) / (1 + π) − 1 and use the average monthly real return over the previous 24 months as the expected real return. It is simple and transparent and needs no separate inflation model.\n3.4 Inflation-constrained minimum variance (Markowitz): σ_p = √(wᵀΣw), w = weights of the managers, Σ = covariance matrix. Our goal is the minimum nominal volatility among the permissible portfolios with a non-negative expected real return.",
       "red": true
     },
     "R4": {
       "title": "Position held in t + 1 for each signal value, including the \"out\" position",
-      "text": "",
+      "text": "The weights of the managers are determined by mathematical optimization, not manually. Constraints: the weights sum to 100%, negative weights are prohibited, borrowed funds are not used, legislative restrictions are observed.\nPossible outcomes (illustration only): A — 100% НБ РК; B — НБ РК 60%, BCC 20%, Alatau 10%, Centras 5%, Halyk Finance 5%; C — BCC 30%, Alatau 25%, Centras 25%, Halyk Finance 20%; D — BCC 100%. The actual distribution depends on the optimization and the legal availability of transfers.\nFallback rule — Do Nothing: if no feasible portfolio meets the inflation constraint, we retain the current allocation. We should not force the user to transfer savings if the model cannot offer a suitable solution.",
       "red": true
     },
     "R5": {
       "title": "Timing (information → decision → return)",
-      "text": "",
+      "text": "Regulatory-constrained conditional rebalancing. Sequence: obtain the published historical data for the previous 24 months; assess risk and expected real return; determine target weights; verify legal permissibility and the need for rebalancing; rebalance or do nothing; holding period; annual reassessment.\nThree clocks: information time (when the data became available), decision time (when the new weights are calculated), execution time (when the transfer is actually completed). The change of company is limited by law: no monthly forced rebalancing, and a new position is never applied to a return that is already known. Between transfers the weights drift with the managers' returns.\nThe exact execution delay and the criterion for rebalancing have not yet been approved.",
       "red": true
     },
     "R6": {
       "title": "Benchmark and why",
-      "text": "",
+      "text": "100% НБ РК — the main \"Do Nothing\" scenario. Equal-weight portfolio — tests the benefit of optimization over simple diversification. Global minimum variance — tests the added value of the inflation constraint.",
       "red": false
     },
     "R7": {
       "title": "Parameters and ranges allowed",
-      "text": "",
+      "text": "Look-back 24 months (robustness 12 and 36); covariance Ledoit–Wolf (comparison: sample covariance); expected return: historical real mean; risk objective: nominal volatility; inflation constraint: expected real return ≥ 0; fallback: Do Nothing; rebalancing: regulatory-constrained conditional.\nCosts: management fees are already in the unit values (net returns), not deducted again; no separate transfer fee identified (base case 0%, needs legal verification); stress 0.1% and 0.5%. One-way turnover ½·Σ|w_new − w_old|; net return = gross − c · turnover, only when weights change.\nSplit (24/12/12/17): warm-up Apr 2021 – Mar 2023; train Apr 2023 – Mar 2024; validation Apr 2024 – Mar 2025; test Apr 2025 – Aug 2026.\nResearch basis: Markowitz (1952); Ledoit & Wolf (2004), Honey, I Shrunk the Sample Covariance Matrix; Jagannathan & Ma (2003); DeMiguel, Garlappi & Uppal (2009); On the Limits of Hedging Inflation Risk in Investment Portfolios (DNB WP 858); Do Pension Funds Beat Inflation? (Ann. Oper. Res., 2025).",
       "red": false
     },
     "R8": {
       "title": "When we drop the rule (decided now)",
-      "text": "",
+      "text": "Dual-objective refusal + statistical evidence. The strategy must achieve two economic objectives: strategy nominal volatility < NBRK nominal volatility; strategy net real CAGR ≥ 0%. If at least one goal is not achieved, the strategy does not fully fulfil the dual economic objective. Statistical significance is assessed separately with the Sharpe difference and its confidence interval: if the interval includes zero, a statistically significant advantage has not been established. With a short sample it is necessary to distinguish economic efficiency from the statistical reliability of the results.",
       "red": true
     }
   },
@@ -48,47 +48,256 @@
   },
   "cost_levels": [
     0.0,
-    0.0025,
-    0.005,
-    0.01
+    0.001,
+    0.005
   ],
   "test_locked": true,
   "evidence": {
     "E1": {
-      "title": "Headline table: CAGR, volatility, Sharpe ± SE, max drawdown, time in market, switches, turnover per year — rule and benchmark",
-      "status": "awaiting_rule"
+      "title": "Headline table: volatility (headline), real CAGR, Sharpe ± SE, Sortino, max drawdown, share with private managers, transfers, turnover per year — strategy vs 100% ENPF/NBK, equal weight and minimum variance",
+      "status": "ok",
+      "window": {
+        "start": "2023-04",
+        "end": "2025-03",
+        "months": 24
+      },
+      "rule": {
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "mdd": -0.019739206655084995,
+        "sharpe": -0.8756216960713371,
+        "sharpe_se": 0.7183127416997018,
+        "sortino": -1.0392932294029058,
+        "months": 24,
+        "share_private": 0.0,
+        "transfers": 0,
+        "turnover_per_year": 0.0
+      },
+      "benchmark": {
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "mdd": -0.019739206655084995,
+        "sharpe": -0.8756216960713371,
+        "sharpe_se": 0.7183127416997018,
+        "sortino": -1.0392932294029058,
+        "months": 24,
+        "share_private": 0.0,
+        "transfers": 0,
+        "turnover_per_year": 0.0
+      },
+      "others": {
+        "equal": {
+          "vol": 0.029135835251486514,
+          "real_cagr": 0.033028867662625805,
+          "cagr": 0.13381553131269186,
+          "mdd": -0.003323650050157334,
+          "sharpe": -0.6003995085383182,
+          "sharpe_se": 0.7123973547386354,
+          "sortino": -0.7877752936988741,
+          "months": 24,
+          "share_private": 0.7514114243609362,
+          "transfers": 2,
+          "turnover_per_year": 0.37670077390035395
+        },
+        "gmv": {
+          "vol": 0.034332847503644105,
+          "real_cagr": 0.024547201384818695,
+          "cagr": 0.12450635781500607,
+          "mdd": -0.009954397280509175,
+          "sharpe": -0.7437573543093983,
+          "sharpe_se": 0.715209395359285,
+          "sortino": -0.9124622612200411,
+          "months": 24,
+          "share_private": 0.42318470511772965,
+          "transfers": 2,
+          "turnover_per_year": 0.3028881684263157
+        }
+      },
+      "objectives": {
+        "vol_below_benchmark": false,
+        "real_cagr_nonnegative": true
+      },
+      "decisions": [
+        {
+          "decision": "2023-03",
+          "effective": "2023-04",
+          "weights": null,
+          "feasible": false,
+          "executed": false,
+          "turnover": 0.0
+        },
+        {
+          "decision": "2024-03",
+          "effective": "2024-04",
+          "weights": null,
+          "feasible": false,
+          "executed": false,
+          "turnover": 0.0
+        }
+      ]
     },
     "E2": {
       "title": "Sharpe difference rule − benchmark with a paired circular block bootstrap interval; is zero inside?",
-      "status": "awaiting_rule"
+      "status": "ok",
+      "point": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "level": 0.9,
+      "p_value": 1.0,
+      "zero_inside": true,
+      "months": 24,
+      "block": 6,
+      "draws": 2000
     },
     "E3": {
-      "title": "Net results for ≥ 3 cost levels c per unit of position change, and the break-even cost",
-      "status": "awaiting_rule"
+      "title": "Net results for 3 cost levels c per unit of one-way turnover (0%, 0.1%, 0.5%), and the break-even cost",
+      "status": "ok",
+      "levels": [
+        {
+          "c": 0.0,
+          "vol": 0.03842930615758732,
+          "real_cagr": 0.016112418403604556,
+          "cagr": 0.1152486417465366,
+          "sharpe": -0.8756216960713371,
+          "advantage_cagr": 0.0
+        },
+        {
+          "c": 0.001,
+          "vol": 0.03842930615758732,
+          "real_cagr": 0.016112418403604556,
+          "cagr": 0.1152486417465366,
+          "sharpe": -0.8756216960713371,
+          "advantage_cagr": 0.0
+        },
+        {
+          "c": 0.005,
+          "vol": 0.03842930615758732,
+          "real_cagr": 0.016112418403604556,
+          "cagr": 0.1152486417465366,
+          "sharpe": -0.8756216960713371,
+          "advantage_cagr": 0.0
+        }
+      ],
+      "break_even_cost": null
     },
     "E4": {
-      "title": "≥ 3 start dates or sub-windows: does the verdict survive?",
-      "status": "awaiting_rule"
+      "title": "Sub-windows train, validation and both together: does the result survive?",
+      "status": "ok",
+      "windows": [
+        {
+          "window": "train",
+          "start": "2023-04",
+          "end": "2024-03",
+          "months": 12,
+          "vol": 0.028465397346598267,
+          "vol_benchmark": 0.028465397346598267,
+          "sharpe_diff": 0.0
+        },
+        {
+          "window": "validation",
+          "start": "2024-04",
+          "end": "2025-03",
+          "months": 12,
+          "vol": 0.04768565647155031,
+          "vol_benchmark": 0.04768565647155031,
+          "sharpe_diff": 0.0
+        },
+        {
+          "window": "train+validation",
+          "start": "2023-04",
+          "end": "2025-03",
+          "months": 24,
+          "vol": 0.03842930615758732,
+          "vol_benchmark": 0.03842930615758732,
+          "sharpe_diff": 0.0
+        }
+      ]
     },
     "E5": {
-      "title": "Parameter ± 1 and ± 2 steps: plateau (evidence) or spike (warning)",
-      "status": "awaiting_rule"
+      "title": "Look-back 12 / 24 / 36 months and sample covariance instead of Ledoit–Wolf: plateau or spike",
+      "status": "ok",
+      "sharpe_by_param": {
+        "L12-ledoit_wolf": -0.5922064841736785,
+        "L24-ledoit_wolf": -0.8756216960713371,
+        "L36-ledoit_wolf": -0.8756216960713371
+      },
+      "spread": 0.2834152118976586,
+      "variants": {
+        "L12-ledoit_wolf": {
+          "lookback": 12,
+          "covariance": "ledoit_wolf",
+          "vol": 0.03057541747326365,
+          "real_cagr": 0.032342379573004454,
+          "cagr": 0.13306206654279062,
+          "mdd": -0.00833173247833463,
+          "sharpe": -0.5922064841736785,
+          "sharpe_se": 0.7122544682189516,
+          "sortino": -0.7674051364286002,
+          "months": 24,
+          "transfers": 1
+        },
+        "L24-ledoit_wolf": {
+          "lookback": 24,
+          "covariance": "ledoit_wolf",
+          "vol": 0.03842930615758732,
+          "real_cagr": 0.016112418403604556,
+          "cagr": 0.1152486417465366,
+          "mdd": -0.019739206655084995,
+          "sharpe": -0.8756216960713371,
+          "sharpe_se": 0.7183127416997018,
+          "sortino": -1.0392932294029058,
+          "months": 24,
+          "transfers": 0
+        },
+        "L36-ledoit_wolf": {
+          "lookback": 36,
+          "covariance": "ledoit_wolf",
+          "vol": 0.03842930615758732,
+          "real_cagr": 0.016112418403604556,
+          "cagr": 0.1152486417465366,
+          "mdd": -0.019739206655084995,
+          "sharpe": -0.8756216960713371,
+          "sharpe_se": 0.7183127416997018,
+          "sortino": -1.0392932294029058,
+          "months": 24,
+          "transfers": 0
+        },
+        "L24-sample": {
+          "lookback": 24,
+          "covariance": "sample",
+          "vol": 0.03842930615758732,
+          "real_cagr": 0.016112418403604556,
+          "cagr": 0.1152486417465366,
+          "mdd": -0.019739206655084995,
+          "sharpe": -0.8756216960713371,
+          "sharpe_se": 0.7183127416997018,
+          "sortino": -1.0392932294029058,
+          "months": 24,
+          "transfers": 0
+        }
+      }
     },
     "E6": {
       "title": "Train / validation / test dates; test period opened once, date in DECISIONS.md",
       "status": "ok",
       "windows": {
+        "warmup": [
+          "2021-04",
+          "2023-03"
+        ],
         "train": [
-          null,
-          null
+          "2023-04",
+          "2024-03"
         ],
         "validation": [
-          null,
-          null
+          "2024-04",
+          "2025-03"
         ],
         "test": [
-          null,
-          null
+          "2025-04",
+          "2026-08"
         ]
       },
       "test_opened": []
@@ -96,16 +305,30 @@
     "E7": {
       "title": "Trial ledger: configurations, best and median in-sample Sharpe, expected best of that many noise rules",
       "status": "ok",
-      "trials": 0,
-      "train_trials": 0,
-      "best_sharpe": null,
-      "median_sharpe": null,
-      "sharpe_std": null,
-      "expected_best_noise_sharpe": null
+      "trials": 8,
+      "train_trials": 4,
+      "best_sharpe": -1.5580643329012025,
+      "median_sharpe": -1.5580643329012025,
+      "sharpe_std": 0.0,
+      "expected_best_noise_sharpe": 0.0
     },
     "E8": {
       "title": "Worst month and historical 5% VaR for rule and benchmark, with the window",
-      "status": "awaiting_rule"
+      "status": "ok",
+      "window": {
+        "start": "2023-04",
+        "end": "2025-03",
+        "months": 24
+      },
+      "level": 0.05,
+      "rule": {
+        "worst_month": -0.012539754177165241,
+        "var": -0.0076624069781371365
+      },
+      "benchmark": {
+        "worst_month": -0.012539754177165241,
+        "var": -0.0076624069781371365
+      }
     }
   }
 }

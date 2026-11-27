@@ -3,29 +3,40 @@ Generate the evidence pack into evidence/ — never typed by hand (brief §5).
 
 Run:  python scripts/make_evidence.py
 
-Writes evidence/rule_lab.json with exactly the dict the Rule Lab shows (pfe.data.rulelab.build_rule_lab,
-the same function behind /api/rulelab), plus one CSV per E-block that has numbers.
-
-While the rule is not defined (pfe/core/rule.py, RULE_CARD.md R3–R5 — RED, the team), E1–E5 and E8 are
-reported as "awaiting rule"; E6 (windows) and E7 (trial ledger) are already real. When the team defines
-the rule, this script is where E1–E5/E8 are computed with pfe.core.evidence (and each run appends a
-line to trials.csv via pfe.data.trials.append_trial) and saved to evidence/computed.json.
+Computes E1–E5 and E8 for the team's strategy B1 (pfe.data.rulelab.strategy_pack -> pfe.core.evidence) on the
+train + validation months — the test period stays closed until the team opens it (config.TEST_OPENED,
+DECISIONS.md). Every configuration it evaluates (look-back 12/24/36 with Ledoit–Wolf, 24 with the sample
+covariance; train and validation) is APPENDED to trials.csv, as the brief requires: run it only when the
+inputs or the rule changed. Then writes evidence/computed.json, evidence/rule_lab.json (the exact dict the
+Rule Lab shows, pfe.data.rulelab.build_rule_lab) and one CSV per E-block.
 """
 
+import argparse
+import datetime as dt
 import json
 
 import pandas as pd
 
 from pfe import config
-from pfe.core import rule as rule_module
-from pfe.data.rulelab import RULE_LAB_JSON, build_rule_lab
+from pfe.core.evidence import finite
+from pfe.data import enpf, trials
+from pfe.data.rulelab import COMPUTED, RULE_LAB_JSON, build_rule_lab, strategy_pack
 
 
 def main():
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[1])
+    p.add_argument("--no-trials", action="store_true", help="do not append to trials.csv (rebuild files only)")
+    args = p.parse_args()
     config.EVIDENCE_DIR.mkdir(exist_ok=True)
-    if rule_module.RULE_DEFINED:
-        raise SystemExit("The rule is marked as defined: add the E1–E5/E8 computation here "
-                         "(pfe.core.evidence e1_… e8_…) before generating evidence.")
+    frame, *_ = enpf.build_monthly_dataset()
+    pack = strategy_pack(frame)
+    COMPUTED.write_text(json.dumps(finite(pack["blocks"]), ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"wrote {COMPUTED.relative_to(config.ROOT)}  (window {pack['window']['start']} – {pack['window']['end']})")
+    if not args.no_trials:
+        today = dt.date.today().isoformat()
+        for row in pack["trials"]:
+            trials.append_trial({"date": today, **row})
+        print(f"appended {len(pack['trials'])} trial(s) to {config.TRIALS_PATH.name}")
     payload = build_rule_lab()
     RULE_LAB_JSON.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"wrote {RULE_LAB_JSON.relative_to(config.ROOT)}  (status: {payload['status']})")
@@ -34,7 +45,7 @@ def main():
             continue
         flat = {k: v for k, v in block.items() if k not in ("title", "status")}
         out = config.EVIDENCE_DIR / f"{key.lower()}.csv"
-        pd.json_normalize(flat).to_csv(out, index=False)
+        (pd.DataFrame(flat["windows"]) if key == "E4" else pd.json_normalize(flat)).to_csv(out, index=False)
         print(f"wrote {out.relative_to(config.ROOT)}")
 
 

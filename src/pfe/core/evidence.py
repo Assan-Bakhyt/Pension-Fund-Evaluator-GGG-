@@ -131,15 +131,108 @@ def e8_downside(net: pd.Series, bench: pd.Series, level: float = 0.05) -> dict:
 
 
 # =====================================================================
+# GA2 evidence for the allocation strategy B1 (pfe.core.strategy). The strategy is a set of weights,
+# not an in/out switch: "position changes" are the one-way turnover of the transfer months.
+# =====================================================================
+
+PORTFOLIOS = ("strategy", "benchmark", "equal", "gmv")
+
+
+def evaluation_end(windows: dict, test_opened: list):
+    """Last month any backtest may use: the end of validation while the test period is closed (E6)."""
+    return pd.Period(windows["test" if test_opened else "validation"][1], freq="M")
+
+
+def strategy_decisions(cfg: dict, end) -> list:
+    """Annual decision months whose weights take effect no later than `end`."""
+    from pfe.core import strategy as st
+    return st.decision_months(cfg["first_decision"], pd.Period(end, freq="M") - 1 - cfg["execution_delay"],
+                              cfg["rebalance_every"])
+
+
+def allocation_row(frame: pd.DataFrame, rf: pd.Series, pi: pd.Series, benchmark: str, decisions: list) -> dict:
+    """E1 row of one portfolio: Product Card indicators + share with private managers, transfers, turnover."""
+    from pfe.core import strategy as st
+    return {**st.summary(frame["gross"], rf, pi), "share_private": st.held_share(frame, benchmark),
+            "transfers": sum(d["executed"] for d in decisions), "turnover_per_year": st.turnover_per_year(frame)}
+
+
+def strategy_evidence(rets: pd.DataFrame, pi: pd.Series, rf: pd.Series, benchmark: str, cfg: dict,
+                      windows: dict, test_opened: list, cost_levels: list, boot: dict) -> dict:
+    """
+    E1–E5, E8 for the strategy, on the months up to evaluation_end (train + validation while the test is closed),
+    plus the trial rows to append to trials.csv (one per configuration and sample). Returns
+    {"blocks": {E1: …}, "trials": [...], "runs": {...}} — runs are the month-by-month frames, for the product page.
+    """
+    from pfe.core import strategy as st
+    end = evaluation_end(windows, test_opened)
+    ev = rets[rets.index <= end]
+    dec = strategy_decisions(cfg, end)
+    runs = st.run_portfolios(ev, pi, benchmark, dec, cfg)
+    fr = {k: r["frame"] for k, r in runs.items()}
+    gross, turnover = fr["strategy"]["gross"], fr["strategy"]["turnover"]
+    net, bench = st.net_returns(fr["strategy"], 0.0), fr["benchmark"]["gross"]
+    rows = {k: allocation_row(fr[k], rf, pi, benchmark, runs[k]["decisions"]) for k in PORTFOLIOS}
+
+    e1 = {"window": _window(net), "rule": rows["strategy"], "benchmark": rows["benchmark"],
+          "others": {"equal": rows["equal"], "gmv": rows["gmv"]},
+          "objectives": st.objectives(rows["strategy"], rows["benchmark"]),
+          "decisions": runs["strategy"]["decisions"]}
+    e2 = e2_sharpe_difference(net, bench, rf, boot["block"], boot["draws"], boot["seed"], boot["level"])
+    levels = []
+    for c in cost_levels:
+        n = st.net_returns(fr["strategy"], c)
+        levels.append({"c": c, "vol": metrics.annual_vol(n), "real_cagr": metrics.cagr(metrics.real_returns(n, pi.reindex(n.index))),
+                       "cagr": metrics.cagr(n), "sharpe": metrics.sharpe(metrics.excess(n, rf.reindex(n.index))),
+                       "advantage_cagr": metrics.cagr(n) - metrics.cagr(bench)})
+    e3 = {"levels": levels, "break_even_cost": inference.break_even_cost(gross, bench, turnover)}
+
+    subs = [("train", windows["train"]), ("validation", windows["validation"]),
+            ("train+validation", (windows["train"][0], str(end)))]
+    e4 = []
+    for name, (a, b) in subs:
+        m = (net.index >= pd.Period(a, freq="M")) & (net.index <= pd.Period(b, freq="M"))
+        if m.sum() < 2:
+            continue
+        n, bb, f = net[m], bench[m], rf.reindex(net.index)[m]
+        e4.append({"window": name, "start": str(n.index[0]), "end": str(n.index[-1]), "months": int(m.sum()),
+                   "vol": metrics.annual_vol(n), "vol_benchmark": metrics.annual_vol(bb),
+                   "sharpe_diff": metrics.sharpe(metrics.excess(n, f)) - metrics.sharpe(metrics.excess(bb, f))})
+
+    variants, trial_rows = {}, []
+    configs = [(lb, cfg["covariance"]) for lb in cfg["lookback_neighbours"]] + [(cfg["lookback"], cfg["covariance_compare"])]
+    for lb, cov in configs:
+        r = st.simulate(ev, pi, benchmark, dec, "constrained", lb, cfg["min_history"], cov, cfg["execution_delay"], cfg["real_floor"])
+        f = r["frame"]
+        key = f"L{lb}-{cov}"
+        variants[key] = {"lookback": lb, "covariance": cov, **st.summary(f["gross"], rf, pi),
+                         "transfers": sum(d["executed"] for d in r["decisions"])}
+        for sample in ("train", "validation"):
+            a, b = windows[sample]
+            g = f["gross"][(f.index >= pd.Period(a, freq="M")) & (f.index <= pd.Period(b, freq="M"))]
+            if len(g) < 2:
+                continue
+            trial_rows.append({"config_id": f"B1-{key}", "rule_version": cfg.get("version", "B1-v1"), "param": lb,
+                               "window_start": str(g.index[0]), "window_end": str(g.index[-1]),
+                               "sharpe": metrics.sharpe(metrics.excess(g, rf.reindex(g.index))), "cagr": metrics.cagr(g),
+                               "mdd": metrics.max_drawdown(g), "sample": sample, "comment": f"covariance={cov}"})
+    sharpes = {k: v["sharpe"] for k, v in variants.items() if v["covariance"] == cfg["covariance"]}
+    e5 = {**e5_neighbours(sharpes), "variants": variants}
+    e8 = e8_downside(net, bench)
+    return {"blocks": {"E1": e1, "E2": e2, "E3": e3, "E4": {"windows": e4}, "E5": e5, "E8": e8}, "trials": trial_rows,
+            "runs": runs, "window": _window(net)}
+
+
+# =====================================================================
 # The Rule Lab / evidence payload (same dict for the API and for evidence/)
 # =====================================================================
 
 E_BLOCKS = {
-    "E1": "Headline table: CAGR, volatility, Sharpe ± SE, max drawdown, time in market, switches, turnover per year — rule and benchmark",
+    "E1": "Headline table: volatility (headline), real CAGR, Sharpe ± SE, Sortino, max drawdown, share with private managers, transfers, turnover per year — strategy vs 100% ENPF/NBK, equal weight and minimum variance",
     "E2": "Sharpe difference rule − benchmark with a paired circular block bootstrap interval; is zero inside?",
-    "E3": "Net results for ≥ 3 cost levels c per unit of position change, and the break-even cost",
-    "E4": "≥ 3 start dates or sub-windows: does the verdict survive?",
-    "E5": "Parameter ± 1 and ± 2 steps: plateau (evidence) or spike (warning)",
+    "E3": "Net results for 3 cost levels c per unit of one-way turnover (0%, 0.1%, 0.5%), and the break-even cost",
+    "E4": "Sub-windows train, validation and both together: does the result survive?",
+    "E5": "Look-back 12 / 24 / 36 months and sample covariance instead of Ledoit–Wolf: plateau or spike",
     "E6": "Train / validation / test dates; test period opened once, date in DECISIONS.md",
     "E7": "Trial ledger: configurations, best and median in-sample Sharpe, expected best of that many noise rules",
     "E8": "Worst month and historical 5% VaR for rule and benchmark, with the window",
