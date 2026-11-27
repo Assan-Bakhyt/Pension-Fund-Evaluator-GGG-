@@ -1,23 +1,28 @@
 """
-pfe/core/rule.py — THE RULE (RULE_CARD.md R3–R5). Written by the team: RED item in the brief.
+pfe/core/rule.py — THE RULE: the team's strategy B1, "Inflation-Aware Minimum Variance Pension Allocation under
+Regulatory Constraints". The fields R1–R8 are written by the team (RULE_CARD.md, from
+docs/brief/B1 — Rule Card- Investment Strategy.pdf; R3–R5 and R8 are RED). This module only states the
+contract; the computation is pfe.core.strategy.
 
-Until the team writes `signal`, the whole Rule Lab reports "rule not defined" instead of numbers.
-Contract the engine relies on (pfe.core.backtest):
-  * input: monthly data known at the close of month t (levels / returns up to and including t);
-  * output: a Series indexed by month, value in [0, 1] = share held in the "in" asset in month t+1;
-  * it must use only information up to t — the canary test (tests/test_canary.py) checks the engine,
-    the team's own canary explanation is RED.
+Contract the engine relies on (pfe.core.strategy.simulate):
+  * input: monthly returns and inflation known at the close of the decision month t (the previous
+    `lookback` months, t included);
+  * output: target weights per fund, ≥ 0, summing to 1 — or "no feasible split" (Do Nothing);
+  * the weights earn returns from month t + 1 + execution_delay, never in month t itself
+    (tests/test_strategy.py checks that changing future returns does not change past weights).
 """
 
 import pandas as pd
 
-RULE_DEFINED = False          # the team sets True when R3–R5 are implemented and frozen
+from pfe.core import strategy
+
+RULE_DEFINED = True           # B1 implemented; the team freezes it with the tag freeze-w13 (gate G2)
 
 
 class RuleNotDefined(RuntimeError):
-    """Raised while RULE_CARD.md R3–R5 are not implemented by the team."""
+    """Kept for compatibility: raised by code paths that need a rule when none is defined."""
 
 
-def signal(frame: pd.DataFrame, param) -> pd.Series:
-    """RULE_CARD.md R3 — signal at the close of each month t. To be written by the team."""
-    raise RuleNotDefined("The rule (RULE_CARD.md R3–R5) is not defined yet — written by the team (RED).")
+def weights(window: pd.DataFrame, pi: pd.Series, cfg: dict) -> dict:
+    """RULE_CARD.md R3–R4 — target weights from one look-back window (rows = months, columns = funds allowed)."""
+    return strategy.target_weights(window, pi, "constrained", cfg["covariance"], cfg["real_floor"])

@@ -3,7 +3,7 @@
 // here: every one comes from the API. No calculation either — counts and statuses come from the core.
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type Eligibility, type Entity, type I18nText, type Status } from "./api";
-import { Badge, Card } from "./components/ui";
+import { Card, FieldError, Fold, HelpTip, NumberField, StepTitle } from "./components/ui";
 import { month } from "./format";
 import { useLang, useT } from "./i18n";
 import { useAsync, useChoices, useMixRequest, type Sex } from "./state";
@@ -59,25 +59,24 @@ export function EligibilityProvider({ children }: { children: ReactNode }) {
 
 export function useEligibility() { return useContext(EligContext); }
 
-const TONE: Record<Status, "good" | "warn" | "bad" | "neutral"> = {
-  available: "good", unavailable_age: "neutral", closed_to_new_transfers: "bad", depends_on_sex: "warn",
-  age_unknown: "warn", unknown_restriction: "warn", no_data: "neutral",
-};
-
 export function Unverified() {
   const t = useT();
-  return <span title={t.v3.unverifiedTip} className="ml-1 rounded-full border border-dashed border-fog px-1.5 text-[10px] font-medium text-steel">{t.v3.unverified}</span>;
+  return <span title={t.v3.unverifiedTip} className="ml-1 rounded-full border border-dashed border-fog px-1.5 text-xs font-medium text-steel">{t.v3.unverified}</span>;
 }
 
+/** Only exceptions are shown ("age limit", "closed"), as a plain line with an icon — "available" needs no label. */
 export function StatusBadge({ k }: { k: string }) {
   const t = useT();
   const s = useEligibility().data?.statuses[k];
-  if (!s) return null;
-  if (s.status === "closed_to_new_transfers") {
-    return <span className="inline-flex items-center gap-1 rounded-full bg-bad px-2.5 py-0.5 text-xs font-semibold text-white">
-      <span aria-hidden="true">⚠</span>{t.v3.status[s.status]}</span>;
-  }
-  return <Badge tone={TONE[s.status]}>{t.v3.status[s.status]}</Badge>;
+  if (!s || s.status === "available") return null;
+  const tone = s.status === "closed_to_new_transfers" ? "text-bad"
+    : s.status === "unavailable_age" || s.status === "no_data" ? "text-steel" : "text-warn";
+  return (
+    <span className={`inline-flex items-start gap-1.5 text-sm font-medium ${tone}`}>
+      <svg className="mt-0.5 shrink-0" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <path d="M12 3.5 2.5 20h19L12 3.5Z" strokeLinejoin="round" /><path d="M12 10v4.5M12 17.2v.3" strokeLinecap="round" /></svg>
+      {t.v3.status[s.status]}
+    </span>);
 }
 
 /** One line saying why (filled from the register values, in the interface language). */
@@ -95,7 +94,7 @@ export function StatusReason({ k }: { k: string }) {
   else if (s.status === "closed_to_new_transfers") line = <>{text(e?.status_note, e?.status_note_i18n)} {t.v3.historyOnly}</>;
   else if (e?.kind === "benchmark") line = t.v3.benchmarkNote;
   if (!line) return null;
-  return <p className={`text-xs leading-snug ${s.status === "closed_to_new_transfers" ? "text-bad" : "text-steel"}`}>
+  return <p className={`text-sm leading-snug ${s.status === "closed_to_new_transfers" ? "text-bad" : "text-steel"}`}>
     {line}{!s.verified && e?.kind !== "benchmark" && <Unverified />}</p>;
 }
 
@@ -116,36 +115,48 @@ export function useMix() {
 export function Step1() {
   const { choices, set } = useChoices();
   const t = useT();
+  const summary = useEligibility().data?.summary;
   const [raw, setRaw] = useState(choices.age == null ? "" : String(choices.age));
   const sexes: Sex[] = ["male", "female", "unspecified"];
   const bad = raw !== "" && (choices.age == null);
+  // Sex is asked only when it changes the answer (the age falls between the men's and women's limits)
+  const needSex = choices.sex !== "unspecified" || (summary?.depends_on_sex ?? 0) > 0;
   return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-sm font-medium text-ink">{t.v3.step1}</h2>
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex w-28 flex-col gap-1.5">
-          <label htmlFor="age" className="text-xs font-medium text-steel">{t.v3.ageLabel}</label>
+    <div className="flex flex-col gap-4">
+      <StepTitle n="1" title={t.ux.s1Title} lead={t.ux.s1Lead} />
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+        <div className="flex w-32 flex-col gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="age" className="text-sm font-medium text-steel">{t.v3.ageLabel}</label>
+            <HelpTip>{t.ux.ageHelp}</HelpTip>
+          </div>
           <input id="age" type="number" inputMode="numeric" min={18} max={100} value={raw} required
-            aria-invalid={bad} placeholder="18–100"
+            aria-invalid={bad} aria-describedby={bad ? "age-err" : undefined} placeholder="18–100"
             onChange={(e) => {
               setRaw(e.target.value);
               const n = Number(e.target.value);
               set({ age: e.target.value !== "" && Number.isInteger(n) && n >= 18 && n <= 100 ? n : null });
             }}
-            className={`num min-h-10 rounded-ui border bg-card px-3 text-sm text-ink outline-none focus:border-seafoam ${bad ? "border-bad" : "border-line"}`} />
+            className={`num min-h-11 rounded-ui bg-card px-3 text-base text-ink ${bad ? "border-2 border-bad" : "border border-line"}`} />
+          {bad && <FieldError id="age-err">{t.ux.ageError}</FieldError>}
         </div>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span id="sex-label" className="text-xs font-medium text-steel">{t.v3.sexLabel}</span>
-          <div role="radiogroup" aria-labelledby="sex-label" className="inline-flex max-w-full overflow-x-auto rounded-ui border border-line bg-card">
-            {sexes.map((s) => (
-              <button key={s} type="button" role="radio" aria-checked={choices.sex === s} onClick={() => set({ sex: s })}
-                className={`min-h-10 border-r border-line px-3.5 text-sm font-medium whitespace-nowrap last:border-r-0 transition-colors
-                  ${choices.sex === s ? "bg-navy text-navy-fg" : "text-ink-2 hover:bg-subtle"}`}>{t.v3[s]}</button>))}
-          </div>
-          <span className="max-w-md text-xs text-steel">{t.v3.sexHelp}</span>
+        <div className="w-64">
+          <NumberField money label={t.controls.savings} suffix="₸" value={choices.amount} min={1} help={t.ux.savingsHelp}
+            onChange={(v) => v > 0 && set({ amount: v })} />
         </div>
+        {needSex && (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span id="sex-label" className="text-sm font-medium text-steel">{t.v3.sexLabel}</span>
+            <div role="radiogroup" aria-labelledby="sex-label" className="inline-flex max-w-full overflow-x-auto rounded-ui border border-line bg-card">
+              {sexes.map((s) => (
+                <button key={s} type="button" role="radio" aria-checked={choices.sex === s} onClick={() => set({ sex: s })}
+                  className={`min-h-10 border-r border-line px-3.5 text-sm font-medium whitespace-nowrap last:border-r-0 transition-colors
+                    ${choices.sex === s ? "bg-subtle font-semibold text-ink shadow-[inset_0_-2px_0_var(--c-ink)]" : "text-ink-2 hover:bg-subtle"}`}>{t.v3[s]}</button>))}
+            </div>
+            <span className="max-w-xs text-xs text-steel">{t.ux.sexWhy}</span>
+          </div>)}
       </div>
-      {choices.age == null && <p className="text-sm text-ink-2">{t.v3.agePrompt}</p>}
+      {choices.age == null && !bad && <p className="text-sm text-ink-2">{t.v3.agePrompt}</p>}
     </div>
   );
 }
@@ -173,9 +184,6 @@ export function Logo({ e, size = 28, dim = false }: { e: Entity; size?: number; 
     className={`shrink-0 rounded-md bg-white object-contain p-0.5 ${dim ? "opacity-60 grayscale" : ""}`} />;
 }
 
-/** Statuses whose reason is shown only on hover/focus of the badge (age limits). */
-const HOVER_REASON: Status[] = ["depends_on_sex", "age_unknown"];
-
 /** Statuses that cannot receive savings: these companies go to the folded "not available" group. */
 const LOCKED_GROUP: Status[] = ["unavailable_age", "closed_to_new_transfers", "no_data"];
 
@@ -193,21 +201,29 @@ export function Picker() {
   const conservative = open.filter((e) => e.kind === "benchmark"
     || (st(e.data_key) === "available" && e.portfolio_type === "conservative")).map((e) => e.data_key);
   const consOn = choices.selected.length > 0 && [...choices.selected].sort().join() === [...conservative].sort().join();
-  const btn = "min-h-9 rounded-ui border px-3 text-sm whitespace-nowrap transition-colors disabled:opacity-45";
+  const btn = "min-h-9 rounded-ui border px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-45";
+  const idle = "border-line bg-card text-ink-2 hover:bg-subtle";
   const hintEntity = locked.find((e) => e.data_key === hint);
+  const text = useRegText();
+  const rule = meta.transfer_rule;
+  // Once the age is known, tick every company the saver can move to (once per session, never after that)
+  useEffect(() => {
+    if (choices.autoPicked || choices.age == null || elig?.age !== choices.age) return;
+    // A company with less than a year of history would shrink everybody's common window (DECISIONS #29): not auto-ticked
+    const longEnough = available.filter((k) => (meta.entities.find((e) => e.data_key === k)?.coverage?.months ?? 0) >= 12);
+    set({ selected: [...choices.selected, ...longEnough], autoPicked: true });
+  }, [elig, choices.age, choices.autoPicked]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-medium text-ink">{t.v3.step2}</h2>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => set({ selected: available })} disabled={!available.length}
-            className={`${btn} border-line bg-card text-ink-2 hover:bg-subtle`}>{t.v3.selectAvailable}</button>
-          <button type="button" onClick={() => set({ selected: [] })}
-            className={`${btn} border-line bg-card text-ink-2 hover:bg-subtle`}>{t.v3.clear}</button>
-          <button type="button" aria-pressed={consOn} onClick={() => set({ selected: conservative })}
-            className={`${btn} ${consOn ? "border-ink/30 bg-subtle text-ink" : "border-line bg-card text-ink-2 hover:bg-subtle"}`}>
-            {t.v3.onlyConservative}</button>
-        </div>
+    <div className="flex flex-col gap-4">
+      <StepTitle n="2" title={t.ux.s2Title} lead={t.ux.s2Lead}
+        help={<>{t.ux.ipmHelp}<span className="mt-2 block">{t.ux.transferHelp(text(rule.statement, rule.statement_i18n))}</span></>} />
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-steel">{t.ux.moreActions}</span>
+        <button type="button" onClick={() => set({ selected: available })} disabled={!available.length}
+          className={`${btn} ${idle}`}>{t.v3.selectAvailable}</button>
+        <button type="button" aria-pressed={consOn} onClick={() => set({ selected: conservative })}
+          className={`${btn} ${consOn ? "border-ink bg-subtle text-ink" : idle}`}>{t.v3.onlyConservative}</button>
+        <button type="button" onClick={() => set({ selected: [] })} className={`${btn} ${idle}`}>{t.v3.clear}</button>
       </div>
       <EligibilitySummary />
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -216,13 +232,13 @@ export function Picker() {
           const on = choices.selected.includes(k);
           const id = `pick-${k}`;
           const s = st(k);
-          const hover = s != null && HOVER_REASON.includes(s);
           return (
             <li key={k} title={e.kind === "benchmark" ? t.v3.benchmarkNote : undefined}
               style={{ borderLeftColor: colour(k) }}
-              className={`flex flex-col gap-1.5 rounded-ui border border-l-4 bg-card px-2.5 py-2 transition-colors ${on ? "border-ink/40" : "border-line"}`}>
+              className={`flex flex-col gap-1.5 rounded-ui border border-l-4 px-2.5 py-2 transition-colors
+                ${on ? "border-ink bg-subtle ring-1 ring-ink" : "border-line bg-card hover:bg-subtle"}`}>
               <label htmlFor={id} className="flex cursor-pointer items-center gap-2">
-                <input id={id} type="checkbox" checked={on} onChange={() => toggle(k)} className="h-4 w-4 shrink-0 accent-current" />
+                <input id={id} type="checkbox" checked={on} onChange={() => toggle(k)} className="h-5 w-5 shrink-0 accent-current" />
                 <Logo e={e} />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium leading-5 text-ink">{name(e)}</span>
@@ -230,27 +246,16 @@ export function Picker() {
                   {!e.coverage && <span className="block text-xs leading-4 text-steel">{t.v3.status.no_data}</span>}
                 </span>
               </label>
-              <div className="flex flex-wrap items-center gap-2">
-                {hover ? (
-                  <span tabIndex={0} className="group relative inline-flex cursor-help rounded-full outline-none focus-visible:ring-2 focus-visible:ring-seafoam">
-                    <StatusBadge k={k} />
-                    <span role="tooltip" className="pointer-events-none invisible absolute left-0 top-full z-20 mt-1.5 w-64 max-w-[80vw] rounded-ui border border-line bg-card px-3 py-2 opacity-0 shadow-md transition-opacity group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100">
-                      <StatusReason k={k} />
-                    </span>
-                  </span>
-                ) : <StatusBadge k={k} />}
-              </div>
-              {s !== "available" && !hover && e.kind !== "benchmark" && <StatusReason k={k} />}
+              {e.kind === "benchmark" ? (
+                <span className="flex items-center gap-1.5 text-sm font-medium text-ink-2">{t.ux.hereNow}<HelpTip>{t.ux.enpfHelp}</HelpTip></span>
+              ) : <StatusBadge k={k} />}
+              {s !== "available" && e.kind !== "benchmark" && <StatusReason k={k} />}
             </li>);
         })}
       </ul>
       {locked.length > 0 && (
-        <details open className="group rounded-ui border border-line bg-subtle">
-          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3.5 text-sm font-medium text-ink-2 [&::-webkit-details-marker]:hidden">
-            {t.v3.unavailableGroup(locked.length)}
-            <span aria-hidden="true" className="text-xs transition-transform [details:not([open])_&]:-rotate-90">▾</span>
-          </summary>
-          <div className="border-t border-line px-3.5 py-2.5">
+        <Fold summary={t.v3.unavailableGroup(locked.length)}>
+          <div>
             <ul className="flex flex-wrap gap-2">
               {locked.map((e) => {
                 const k = e.data_key;
@@ -261,8 +266,8 @@ export function Picker() {
                     <button type="button" id={`pick-${k}`} aria-pressed={on} aria-describedby={hint === k ? "locked-hint" : undefined}
                       onClick={() => toggle(k)} onMouseEnter={() => setHint(k)} onMouseLeave={() => setHint(null)}
                       onFocus={() => setHint(k)} onBlur={() => setHint(null)}
-                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-3 text-sm transition-colors
-                        ${on ? "border-ink/40 bg-card text-ink" : "border-transparent bg-line/70 text-ink-2 hover:bg-card"}`}>
+                      className={`inline-flex min-h-9 items-center gap-1.5 rounded-ui border py-1 pl-1.5 pr-3 text-sm transition-colors
+                        ${on ? "border-ink bg-card text-ink" : "border-transparent bg-card text-ink-2 hover:border-line"}`}>
                       <Logo e={e} size={22} dim={!on} />
                       {name(e)} ({t.v3.short[s] ?? s}{s === "closed_to_new_transfers" && <span aria-hidden="true"> ⓘ</span>})
                     </button>
@@ -270,12 +275,11 @@ export function Picker() {
               })}
             </ul>
             {hintEntity && (
-              <div id="locked-hint" role="tooltip" className="mt-2 max-w-sm rounded-ui border border-line bg-card px-3 py-2 shadow-sm">
+              <div id="locked-hint" role="tooltip" className="mt-2 max-w-sm rounded-ui bg-card px-3 py-2">
                 <StatusReason k={hintEntity.data_key} />
               </div>)}
           </div>
-        </details>)}
-      <p className="text-xs text-steel">{t.v3.registryAsOf(meta.registry.as_of)}</p>
+        </Fold>)}
     </div>
   );
 }

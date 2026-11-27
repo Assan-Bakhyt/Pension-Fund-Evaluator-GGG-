@@ -1,0 +1,234 @@
+{
+  "E1": {
+    "window": {
+      "start": "2023-04",
+      "end": "2025-03",
+      "months": 24
+    },
+    "rule": {
+      "vol": 0.03842930615758732,
+      "real_cagr": 0.016112418403604556,
+      "cagr": 0.1152486417465366,
+      "mdd": -0.019739206655084995,
+      "sharpe": -0.8756216960713371,
+      "sharpe_se": 0.7183127416997018,
+      "sortino": -1.0392932294029058,
+      "months": 24,
+      "share_private": 0.0,
+      "transfers": 0,
+      "turnover_per_year": 0.0
+    },
+    "benchmark": {
+      "vol": 0.03842930615758732,
+      "real_cagr": 0.016112418403604556,
+      "cagr": 0.1152486417465366,
+      "mdd": -0.019739206655084995,
+      "sharpe": -0.8756216960713371,
+      "sharpe_se": 0.7183127416997018,
+      "sortino": -1.0392932294029058,
+      "months": 24,
+      "share_private": 0.0,
+      "transfers": 0,
+      "turnover_per_year": 0.0
+    },
+    "others": {
+      "equal": {
+        "vol": 0.029135835251486514,
+        "real_cagr": 0.033028867662625805,
+        "cagr": 0.13381553131269186,
+        "mdd": -0.003323650050157334,
+        "sharpe": -0.6003995085383182,
+        "sharpe_se": 0.7123973547386354,
+        "sortino": -0.7877752936988741,
+        "months": 24,
+        "share_private": 0.7514114243609362,
+        "transfers": 2,
+        "turnover_per_year": 0.37670077390035395
+      },
+      "gmv": {
+        "vol": 0.034332847503644105,
+        "real_cagr": 0.024547201384818695,
+        "cagr": 0.12450635781500607,
+        "mdd": -0.009954397280509175,
+        "sharpe": -0.7437573543093983,
+        "sharpe_se": 0.715209395359285,
+        "sortino": -0.9124622612200411,
+        "months": 24,
+        "share_private": 0.42318470511772965,
+        "transfers": 2,
+        "turnover_per_year": 0.3028881684263157
+      }
+    },
+    "objectives": {
+      "vol_below_benchmark": false,
+      "real_cagr_nonnegative": true
+    },
+    "decisions": [
+      {
+        "decision": "2023-03",
+        "effective": "2023-04",
+        "weights": null,
+        "feasible": false,
+        "executed": false,
+        "turnover": 0.0
+      },
+      {
+        "decision": "2024-03",
+        "effective": "2024-04",
+        "weights": null,
+        "feasible": false,
+        "executed": false,
+        "turnover": 0.0
+      }
+    ]
+  },
+  "E2": {
+    "point": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "level": 0.9,
+    "p_value": 1.0,
+    "zero_inside": true,
+    "months": 24,
+    "block": 6,
+    "draws": 2000
+  },
+  "E3": {
+    "levels": [
+      {
+        "c": 0.0,
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "sharpe": -0.8756216960713371,
+        "advantage_cagr": 0.0
+      },
+      {
+        "c": 0.001,
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "sharpe": -0.8756216960713371,
+        "advantage_cagr": 0.0
+      },
+      {
+        "c": 0.005,
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "sharpe": -0.8756216960713371,
+        "advantage_cagr": 0.0
+      }
+    ],
+    "break_even_cost": null
+  },
+  "E4": {
+    "windows": [
+      {
+        "window": "train",
+        "start": "2023-04",
+        "end": "2024-03",
+        "months": 12,
+        "vol": 0.028465397346598267,
+        "vol_benchmark": 0.028465397346598267,
+        "sharpe_diff": 0.0
+      },
+      {
+        "window": "validation",
+        "start": "2024-04",
+        "end": "2025-03",
+        "months": 12,
+        "vol": 0.04768565647155031,
+        "vol_benchmark": 0.04768565647155031,
+        "sharpe_diff": 0.0
+      },
+      {
+        "window": "train+validation",
+        "start": "2023-04",
+        "end": "2025-03",
+        "months": 24,
+        "vol": 0.03842930615758732,
+        "vol_benchmark": 0.03842930615758732,
+        "sharpe_diff": 0.0
+      }
+    ]
+  },
+  "E5": {
+    "sharpe_by_param": {
+      "L12-ledoit_wolf": -0.5922064841736785,
+      "L24-ledoit_wolf": -0.8756216960713371,
+      "L36-ledoit_wolf": -0.8756216960713371
+    },
+    "spread": 0.2834152118976586,
+    "variants": {
+      "L12-ledoit_wolf": {
+        "lookback": 12,
+        "covariance": "ledoit_wolf",
+        "vol": 0.03057541747326365,
+        "real_cagr": 0.032342379573004454,
+        "cagr": 0.13306206654279062,
+        "mdd": -0.00833173247833463,
+        "sharpe": -0.5922064841736785,
+        "sharpe_se": 0.7122544682189516,
+        "sortino": -0.7674051364286002,
+        "months": 24,
+        "transfers": 1
+      },
+      "L24-ledoit_wolf": {
+        "lookback": 24,
+        "covariance": "ledoit_wolf",
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "mdd": -0.019739206655084995,
+        "sharpe": -0.8756216960713371,
+        "sharpe_se": 0.7183127416997018,
+        "sortino": -1.0392932294029058,
+        "months": 24,
+        "transfers": 0
+      },
+      "L36-ledoit_wolf": {
+        "lookback": 36,
+        "covariance": "ledoit_wolf",
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "mdd": -0.019739206655084995,
+        "sharpe": -0.8756216960713371,
+        "sharpe_se": 0.7183127416997018,
+        "sortino": -1.0392932294029058,
+        "months": 24,
+        "transfers": 0
+      },
+      "L24-sample": {
+        "lookback": 24,
+        "covariance": "sample",
+        "vol": 0.03842930615758732,
+        "real_cagr": 0.016112418403604556,
+        "cagr": 0.1152486417465366,
+        "mdd": -0.019739206655084995,
+        "sharpe": -0.8756216960713371,
+        "sharpe_se": 0.7183127416997018,
+        "sortino": -1.0392932294029058,
+        "months": 24,
+        "transfers": 0
+      }
+    }
+  },
+  "E8": {
+    "window": {
+      "start": "2023-04",
+      "end": "2025-03",
+      "months": 24
+    },
+    "level": 0.05,
+    "rule": {
+      "worst_month": -0.012539754177165241,
+      "var": -0.0076624069781371365
+    },
+    "benchmark": {
+      "worst_month": -0.012539754177165241,
+      "var": -0.0076624069781371365
+    }
+  }
+}

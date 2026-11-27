@@ -1,21 +1,22 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { ErrorBox, Loading } from "./components/ui";
-import { month } from "./format";
 import Composition from "./pages/Composition";
 import DataPage from "./pages/DataPage";
 import Forecast from "./pages/Forecast";
 import Mix from "./pages/Mix";
 import Overview from "./pages/Overview";
 import Risk from "./pages/Risk";
+import Strategy from "./pages/Strategy";
 import RuleLab from "./pages/RuleLab";
 import { LANGS, useLang, useT } from "./i18n";
 import { softly } from "./motion";
 import { ClosedBanner, EligibilityProvider } from "./entities";
-import { ChoicesProvider, useAsync, useChoices } from "./state";
+import { ChoicesProvider, useAsync } from "./state";
 import { useTheme } from "./theme";
 
 const ROUTES = [
+  { id: "strategy", el: <Strategy /> },
   { id: "overview", el: <Overview /> },
   { id: "mix", el: <Mix /> },
   { id: "risk", el: <Risk /> },
@@ -25,8 +26,12 @@ const ROUTES = [
   { id: "data", el: <DataPage /> },
 ] as const;
 
+// Kept reachable by URL but not in the menu: the Rule Lab (course evidence, footer link) and the Forecast
+// (instructor feedback F5; removed from the menu at the client's request — DECISIONS #42).
+const HIDDEN = new Set(["rulelab", "forecast"]);
+
 function useRoute() {
-  const read = () => (location.hash.replace(/^#\/?/, "") || "overview");
+  const read = () => (location.hash.replace(/^#\/?/, "") || "strategy");
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const onHash = () => setRoute(read());                       // back / forward buttons
@@ -54,7 +59,7 @@ function ThemeButton() {
   return (
     <button type="button" onClick={toggle} aria-label={dark ? t.shell.toLight : t.shell.toDark}
       title={dark ? t.shell.light : t.shell.dark}
-      className="grid h-10 w-10 place-items-center rounded-ui border border-line bg-card text-ink hover:bg-subtle">
+      className="grid h-9 w-9 place-items-center rounded-ui border border-line bg-card text-ink hover:bg-subtle md:h-10 md:w-10">
       {dark ? (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" strokeLinecap="round" />
@@ -73,31 +78,18 @@ function LangSwitch() {
   const t = useT();
   return (
     <div role="group" aria-label={t.shell.langAria}
-      className="inline-flex h-10 overflow-hidden rounded-ui border border-line bg-card">
+      className="inline-flex h-9 overflow-hidden rounded-ui border border-line bg-card md:h-10">
       {LANGS.map((l) => {
         const on = l === lang;
         const d = { en: { code: "EN", name: "English" }, ru: { code: "RU", name: "Русский" }, kk: { code: "KZ", name: "Қазақша" } }[l];
         return (
           <button key={l} type="button" lang={l} aria-pressed={on} title={d.name} aria-label={d.name}
             onClick={() => setLang(l)}
-            className={`num min-w-10 border-r border-line px-2.5 text-xs font-semibold tracking-wide last:border-r-0 transition-colors
-              ${on ? "bg-navy text-navy-fg" : "text-ink-2 hover:bg-subtle"}`}>
+            className={`num min-w-9 border-r border-line px-2 text-xs font-semibold tracking-wide last:border-r-0 transition-colors md:min-w-10 md:px-2.5
+              ${on ? "bg-subtle text-ink shadow-[inset_0_-2px_0_var(--c-ink)]" : "text-steel hover:bg-subtle hover:text-ink"}`}>
             {d.code}
           </button>);
       })}
-    </div>
-  );
-}
-
-function HonestyCapsule() {
-  const { meta, choices } = useChoices();
-  const t = useT();
-  const w = meta.window_dates[choices.window];
-  return (
-    <div className="num flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-[11px] font-medium tracking-wide whitespace-nowrap text-steel"
-      title={t.shell.capsuleTitle(meta.pull_dates.join(", "), month(meta.as_of))}>
-      <span className="h-1.5 w-1.5 rounded-full bg-seafoam-600" aria-hidden="true" />
-      {t.shell.capsule(w.start, w.end, meta.trials)}
     </div>
   );
 }
@@ -138,29 +130,31 @@ function Shell() {
       <header className={`sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur md:bg-canvas/85 transition-transform duration-300 ease-out
         ${hidden ? "max-md:-translate-y-full max-md:shadow-none" : "translate-y-0"}`}
         onFocusCapture={() => setHidden(false)}>
-        <div className="mx-auto flex min-h-[62px] max-w-[1200px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 sm:px-6">
-          <a href="#/overview" className="flex items-center gap-2 font-semibold tracking-[-0.01em] text-ink no-underline">
+        <div className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 pt-2 sm:px-6 md:flex md:min-h-[62px] md:gap-x-6 md:py-2">
+          <a href="#/strategy" className="flex min-w-0 items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap text-ink no-underline md:text-base">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
               <rect x="2" y="2" width="20" height="20" rx="5" fill="currentColor" />
               <path d="M6 16l4-5 3 3 5-7" stroke="var(--c-card)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             Pension Fund Evaluator
           </a>
-          <nav aria-label={t.shell.navAria} className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:flex-1">
-            {ROUTES.map((r) => (
+          <nav aria-label={t.shell.navAria} className="no-scrollbar col-span-2 row-start-2 -mx-1 flex gap-1 overflow-x-auto md:mx-0 md:flex-1 md:self-stretch">
+            {ROUTES.filter((r) => !HIDDEN.has(r.id) || r.id === current.id).map((r) => (
               <a key={r.id} href={`#/${r.id}`} aria-current={r.id === current.id ? "page" : undefined}
-                className={`rounded-ui px-3 py-1.5 text-sm whitespace-nowrap no-underline transition-colors
-                  ${r.id === current.id ? "bg-navy font-medium text-navy-fg" : "text-ink-2 hover:bg-subtle"}`}>
+                className={`flex items-center border-b-2 px-3 py-2 text-sm whitespace-nowrap no-underline transition-colors
+                  ${r.id === current.id ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:border-line hover:text-ink"}`}>
                 {t.shell.nav[r.id]}
               </a>
             ))}
           </nav>
-          <div className="ml-auto flex items-center gap-2 sm:gap-3"><LangSwitch /><ThemeButton /></div>
+          <div className="col-start-2 row-start-1 flex items-center gap-1.5 sm:gap-3 md:ml-auto"><LangSwitch /><ThemeButton /></div>
         </div>
-        <div className="mx-auto hidden max-w-[1200px] px-4 pb-2 sm:flex sm:px-6"><HonestyCapsule /></div>
       </header>
       <main key={current.id} className="page mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10"><ClosedBanner />{current.el}</main>
-      <footer className="mx-auto max-w-[1200px] px-4 pb-10 text-xs text-steel sm:px-6">{t.shell.footer}</footer>
+      <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-x-6 gap-y-2 px-4 pb-10 text-xs text-steel sm:px-6">
+        <span>{t.shell.footer}</span>
+        <a href="#/rulelab" className="text-steel underline-offset-2 hover:text-ink hover:underline">{t.ux.footerLab}</a>
+      </footer>
     </div>
   );
 }

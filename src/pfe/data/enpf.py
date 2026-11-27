@@ -50,17 +50,18 @@ DEPOSIT_COL = "deposit_rate_pct"
 # Public API of the ENPF platform invest.enpf.kz (no key required), series requested by id
 API_URL = config.ENPF_API_URL
 
-# Our short codes -> portfolio id the API expects (config.ENPF_IDS) and the English label shown on screen
-_LABELS = {
-    "NBRK":    "ENPF (National Bank of Kazakhstan)",
-    "ALATAU":  "Alatau City Invest",
-    "BCC":     "BCC Invest",
-    "CENTRAS": "Centras Securities",
-    "HGM":     "Halyk Global Markets",
-    "HF":      "Halyk Finance",
-    "TANSAR":  "Tansar Capital",
-}
-MANAGERS = {k: {"api_id": config.ENPF_IDS[k], "label": label} for k, label in _LABELS.items()}
+# Every fund in the register (config/ipm_registry.yaml, register order) -> portfolio id the API expects
+# (config.ENPF_IDS) and its display name. Names live only in the register.
+def _funds() -> dict:
+    names = registry.labels()
+    keys = [registry.benchmark_key()] + registry.manager_keys()
+    missing = [k for k in keys if k not in config.ENPF_IDS]
+    if missing:
+        raise RuntimeError(f"config.ENPF_IDS has no ENPF portfolio id for {missing} (config/ipm_registry.yaml)")
+    return {k: {"api_id": config.ENPF_IDS[k], "label": names[k]} for k in keys}
+
+
+MANAGERS = _funds()
 
 # Russian month names used in the stat.gov.kz CPI files
 RU_MONTHS = {

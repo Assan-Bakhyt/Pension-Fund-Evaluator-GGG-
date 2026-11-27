@@ -1,60 +1,85 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type FcOption, type Forecast as F, type ForecastIn } from "../api";
-import { AccentCard, Badge, Card, ErrorBox, Loading, NumberField, PageHeader, Segmented, SelectField, Stat, Table } from "../components/ui";
-import { grouped, kzt, kztShort, month, pct } from "../format";
+import { Advanced, Badge, Card, ErrorBox, Fold, HelpTip, Loading, NoteChip, NumberField, PageHeader, Range, ResultHero, Segmented, SelectField, Stat, Table } from "../components/ui";
+import { grouped, kzt, kztAxis, kztShort, month, pct } from "../format";
 import { useT } from "../i18n";
-import { Unverified, useEntities, useRegText } from "../entities";
-import { useChoices } from "../state";
+import { Unverified, useEligibility, useEntities, useRegText } from "../entities";
+import { retireAgeFor, useChoices } from "../state";
 import { useTheme } from "../theme";
 
 function Fan({ opt, base, unit, mk }: { opt: FcOption; base: FcOption; unit: "nominal" | "real"; mk: string }) {
   const { colors } = useTheme();
   const { colour } = useEntities();
-  const { meta } = useChoices();
   const t = useT();
   const rows = useMemo(() => opt[unit].map((r, i) => ({
     age: r.age, outer: [r.p5, r.p95], inner: [r.p25, r.p75], p50: r.p50, enpf: base[unit][i]?.p50,
   })), [opt, base, unit]);
-  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 11 }, tickLine: false };
+  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 12 }, tickLine: false };
   const names: Record<string, string> = { outer: t.fc.outer, inner: t.fc.inner, p50: t.fc.p50, enpf: t.fc.medBench(t.common.bench) };
   return (
     <ResponsiveContainer width="100%" height={380}>
       <ComposedChart data={rows} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke={colors.grid} />
         <XAxis dataKey="age" {...axis} tickFormatter={(a: number) => t.fc.ageTick(a)} minTickGap={28} />
-        <YAxis {...axis} tickFormatter={(v) => kztShort(v)} width={84} />
+        <YAxis {...axis} tickFormatter={(v) => kztAxis(v)} width={64} domain={["auto", "auto"]} />
         <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 }}
           labelFormatter={(a) => t.fc.ageTick(a)}
           formatter={(v: number | number[], k: string) => [Array.isArray(v) ? `${kztShort(v[0])} – ${kztShort(v[1])}` : kztShort(v), names[k] ?? k]} />
         <Area dataKey="outer" stroke="none" fill={colour(mk)} fillOpacity={0.12} isAnimationActive={false} />
         <Area dataKey="inner" stroke="none" fill={colour(mk)} fillOpacity={0.22} isAnimationActive={false} />
-        <Line dataKey="p50" stroke={colour(mk)} strokeWidth={2.4} dot={false} isAnimationActive={false} />
-        <Line dataKey="enpf" stroke={colour(meta.benchmark.key)} strokeWidth={2.6} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+        <Line dataKey="p50" stroke={colour(mk)} strokeWidth={3} dot={false} isAnimationActive={false} />
+        <Line dataKey="enpf" stroke={colors.benchmark} strokeWidth={2.2} strokeDasharray="8 5" dot={{ r: 3, fill: colors.benchmark, strokeWidth: 0 }} isAnimationActive={false} />
       </ComposedChart>
     </ResponsiveContainer>
   );
 }
 
-export default function Forecast() {
-  const { meta, choices } = useChoices();
+/** Legend with markers: the two bands, the company's median and ENPF's median (dashed, with dots). */
+function FanLegend({ mk, name }: { mk: string; name: string }) {
+  const { colors } = useTheme();
+  const { colour } = useEntities();
   const t = useT();
+  const b = t.common.bench;
+  const item = (marker: ReactNode, text: string) => <span key={text} className="flex items-center gap-2">{marker}{text}</span>;
+  return (
+    <div className="flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-steel">
+      {item(<span className="h-3 w-5 rounded-[3px]" style={{ background: colour(mk), opacity: 0.35 }} />, t.fc.inner)}
+      {item(<span className="h-3 w-5 rounded-[3px]" style={{ background: colour(mk), opacity: 0.15 }} />, t.fc.outer)}
+      {item(<svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={colour(mk)} strokeWidth={3} /></svg>, `${t.fc.p50} · ${name}`)}
+      {item(<svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={colors.benchmark} strokeWidth={2.2} strokeDasharray="8 5" /><circle cx="11" cy="4" r="3" fill={colors.benchmark} /></svg>, t.fc.medBench(b))}
+    </div>);
+}
+
+export default function Forecast() {
+  const { meta, choices, set: setShared } = useChoices();
+  const t = useT();
+  const elig = useEligibility().data;
   const b = t.common.bench;
   const lim = meta.forecast_limits;
   const text = useRegText();
   const rule = meta.transfer_rule;
   const startAge = choices.age != null && choices.age >= lim.min_age && choices.age < lim.max_retire_age ? choices.age : 35;
-  const [inp, setInp] = useState<ForecastIn>({ manager: choices.manager, age: startAge, retire_age: Math.max(63, startAge + 1), balance: choices.amount,
-    salary: 400_000, contribution_rate: 0.1, share: 0.5 });
+  // Only companies that can take this saver's savings (statuses from the core, /api/eligibility)
+  const managers = meta.managers.filter((m) => elig?.statuses[m.key]?.allocatable ?? true);
+  const [inp, setInp] = useState<ForecastIn>({ manager: choices.manager, age: startAge,
+    retire_age: retireAgeFor(startAge, choices.retireAge, lim.max_retire_age), balance: choices.amount,
+    salary: choices.salary, contribution_rate: 0.1, share: 0.5 });
+  const manager = managers.some((m) => m.key === inp.manager) ? inp.manager : (managers[0]?.key ?? inp.manager);
   const [unit, setUnit] = useState<"nominal" | "real">("real");
   const [res, setRes] = useState<{ data?: F; error?: unknown; loading: boolean }>({ loading: false });
-  const set = (p: Partial<ForecastIn>) => setInp((s) => ({ ...s, ...p }));
-  const name = meta.managers.find((m) => m.key === inp.manager)?.label ?? inp.manager;
+  const set = (p: Partial<ForecastIn>) => {
+    setInp((s) => ({ ...s, ...p }));
+    // The same age, savings, salary and retirement age are used on the Compare page
+    setShared({ ...(p.age != null && p.age >= lim.min_age && p.age <= 100 && { age: p.age }), ...(p.balance != null && p.balance > 0 && { amount: p.balance }),
+      ...(p.salary != null && { salary: p.salary }), ...(p.retire_age != null && p.retire_age > lim.min_age && p.retire_age <= lim.max_retire_age && { retireAge: p.retire_age }) });
+  };
+  const name = meta.managers.find((m) => m.key === manager)?.label ?? manager;
 
   const run = (e?: FormEvent) => {
     e?.preventDefault();
     setRes({ loading: true });
-    api.forecast(inp).then((data) => setRes({ data, loading: false })).catch((error) => setRes({ error, loading: false }));
+    api.forecast({ ...inp, manager }).then((data) => setRes({ data, loading: false })).catch((error) => setRes({ error, loading: false }));
   };
 
   const d = res.data;
@@ -65,28 +90,35 @@ export default function Forecast() {
   return (
     <>
       <PageHeader eyebrow={t.fc.eyebrow} title={t.fc.title}
-        right={<span className="rounded-ui border border-orange px-3 py-1.5 text-xs font-semibold tracking-wide text-orange">{t.fc.badge}</span>}
+        right={<NoteChip>{t.fc.badge}</NoteChip>}
         lead={t.fc.lead(month(meta.as_of))} />
 
       <Card as="section">
         <form onSubmit={run} className="flex flex-col gap-5">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             <NumberField label={t.fc.age} value={inp.age} min={lim.min_age} max={lim.max_retire_age - 1} onChange={(v) => set({ age: v })} suffix={t.fc.years} />
             <NumberField label={t.fc.retire} value={inp.retire_age} min={lim.min_age + 1} max={lim.max_retire_age} onChange={(v) => set({ retire_age: v })} suffix={t.fc.years} />
-            <NumberField label={t.fc.balance} value={inp.balance} min={0} onChange={(v) => set({ balance: v })} suffix="₸" />
-            <NumberField label={t.fc.salary} value={inp.salary} min={0} onChange={(v) => set({ salary: v })} suffix="₸" />
-            <NumberField label={t.fc.rate} value={Math.round(inp.contribution_rate * 1000) / 10} min={0} max={50}
-              onChange={(v) => set({ contribution_rate: v / 100 })} suffix="%"
-              hint={d ? t.fc.rateHintRun(kzt(d.monthly_contribution)) : t.fc.rateHint} />
-            <SelectField label={t.fc.manager} value={inp.manager} onChange={(v) => set({ manager: v })}
-              options={meta.managers.map((m) => ({ value: m.key, label: m.label }))} />
+            <NumberField money label={t.fc.balance} value={inp.balance} min={0} onChange={(v) => set({ balance: v })} suffix="₸"
+              help={t.ux.savingsHelp} />
+            <NumberField money label={t.fc.salary} value={inp.salary} min={0} onChange={(v) => set({ salary: v })} suffix="₸"
+              help={t.ux.salaryHelp} />
+            <SelectField label={t.fc.manager} value={manager} onChange={(v) => set({ manager: v })}
+              options={managers.map((m) => ({ value: m.key, label: m.label }))} />
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label htmlFor="share" className="text-xs font-medium text-steel">{t.fc.share(name)}<span className="num text-ink">{pct(inp.share, 0)}</span></label>
-              <input id="share" type="range" min={0} max={1} step={0.05} value={inp.share} onChange={(e) => set({ share: Number(e.target.value) })} className="min-h-10" />
+              <label htmlFor="share" className="text-sm font-medium text-steel">{t.fc.share(name)}<span className="num font-semibold text-ink">{pct(inp.share, 0)}</span></label>
+              <Range id="share" min={0} max={1} step={0.05} value={inp.share} onChange={(v) => set({ share: v })} />
             </div>
           </div>
-          <p className="text-xs leading-relaxed text-steel">{text(rule.statement, rule.statement_i18n)}{!rule.verified && <Unverified />} {t.fc.transfer}</p>
-          <div><button type="submit" className="min-h-11 rounded-ui bg-navy px-5 text-sm font-medium text-navy-fg shadow-btn hover:opacity-90">{t.fc.run("10 000")}</button></div>
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-ink-2">{t.ux.fcRule}
+            <HelpTip>{text(rule.statement, rule.statement_i18n)}{!rule.verified && <Unverified />} {t.fc.transfer}</HelpTip></p>
+          <Fold summary={t.ux.fcAdv}>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <NumberField label={t.fc.rate} value={Math.round(inp.contribution_rate * 1000) / 10} min={0} max={50}
+                onChange={(v) => set({ contribution_rate: v / 100 })} suffix="%"
+                hint={d ? t.fc.rateHintRun(kzt(d.monthly_contribution)) : t.fc.rateHint} />
+            </div>
+          </Fold>
+          <div><button type="submit" className="min-h-12 w-full rounded-ui bg-navy px-8 text-base font-semibold text-navy-fg shadow-btn hover:opacity-90 sm:w-auto">{t.ux.calc}</button></div>
         </form>
       </Card>
 
@@ -94,9 +126,13 @@ export default function Forecast() {
         <p className="text-sm text-steel">{t.fc.empty}</p>
       ) : (
         <>
-          <AccentCard label={t.fc.plainLabel}>
-            {t.fc.plain(inp.retire_age, kzt(w[fin].p5), kzt(w[fin].p95), real, pct(inp.share, 0), name, kzt(w[fin].p50), kzt(bo[fin].p50), b)}
-          </AccentCard>
+          <ResultHero label={t.ux.likely(d.inputs.retire_age)}
+            items={[
+              { label: t.ux.fcWith(pct(d.inputs.share, 0), name), value: kzt(w.final_real.p50), strong: true },
+              { label: t.ux.allStay(b), value: kzt(bo.final_real.p50) },
+            ]}>
+            {t.ux.range(kzt(w.final_real.p5), kzt(w.final_real.p95))}
+          </ResultHero>
 
           <Card className="flex flex-col gap-4">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -104,12 +140,11 @@ export default function Forecast() {
               <Segmented label={t.fc.amounts} value={unit} onChange={setUnit}
                 options={[{ value: "real", label: t.fc.todayPrices }, { value: "nominal", label: t.fc.nominal }]} />
             </div>
-            <Fan opt={w} base={bo} unit={unit} mk={inp.manager} />
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">
-              <span>{t.fc.fanLegend(name, b)}</span>
-            </div>
+            <Fan opt={w} base={bo} unit={unit} mk={manager} />
+            <FanLegend mk={manager} name={name} />
           </Card>
 
+          <Advanced summary={t.ux.fcDetails}>
           <Card>
             <h2 className="mb-4 text-[20px] font-medium">{t.fc.breakdownTitle(inp.retire_age, real)}</h2>
             <div className="grid gap-5 sm:grid-cols-3">
@@ -141,6 +176,7 @@ export default function Forecast() {
               </ul>
             </Card>
           </div>
+          </Advanced>
         </>
       )}
     </>

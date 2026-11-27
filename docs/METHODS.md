@@ -65,3 +65,16 @@ All inputs are monthly decimals (0.01 = 1%). Code: `src/pfe/core/`. Conventions 
 
 ## Composition (`views.py`, F7)
 - Share of class k = Σ amounts of the ENPF categories mapped to k / Σ all amounts, at the latest reporting date; currency shares likewise; check: both totals equal.
+
+## Strategy B1 (`strategy.py`) — inflation-aware minimum variance under regulatory constraints
+- Universe: ENPF/NBK + IPMs in the register except "closed to new transfers" (HGM); a fund is held only with ≥ 24 months of returns up to the decision month (Tansar excluded by data). For a saver today: also only funds open to them (age limits).
+- Decision at the close of month t (annually from 2023-03), from the 24 previous monthly returns (t included):
+  - Σ = Ledoit–Wolf (2004) covariance of NOMINAL returns: δ·F + (1 − δ)·S, S = sample covariance (÷T), F = constant-correlation target (F_ii = s_ii, F_ij = r̄√(s_ii s_jj)), δ = max(0, min(1, κ/T)), κ = (π − ρ)/γ (paper, Appendix B). Comparison: sample covariance (n − 1).
+  - μ_i = mean over the window of (1 + r_i)/(1 + π) − 1 (historical real mean).
+  - w = argmin wᵀΣw s.t. Σw = 1, w ≥ 0, μᵀw ≥ 0 — solved exactly by enumerating the funds held and the state of the μ constraint (KKT linear systems), keeping the feasible solution with the lowest variance. GMV benchmark: the same without μᵀw ≥ 0. Equal weight: 1/N of the eligible funds.
+  - No feasible w → Do Nothing (keep the current, drifted allocation).
+- Position: new weights from month t + 1 (+ execution delay, 0 until the team approves one); between decisions w_{i,t+1} = w_{i,t}(1 + r_{i,t})/(1 + r_{p,t}). The saver starts at 100% ENPF/NBK.
+- Turnover (one-way) = ½·Σ|w_new − w_old|; net return = gross − c·turnover in the transfer month; c ∈ {0, 0.1%, 0.5%}.
+- Measures (Product Card): headline = annualised volatility SD·√12; net real CAGR; max drawdown; Sharpe ± SE (base rate); Sortino. R8 objectives: vol(strategy) < vol(100% ENPF/NBK) and real CAGR ≥ 0; statistics: paired block-bootstrap interval of the Sharpe difference.
+- Today's split (Strategy page): the same decision at the latest month; expected volatility √(wᵀΣw)·√12 with the same Σ (ENPF/NBK: √Σ_bb·√12); expected real return (1 + μᵀw)^12 − 1.
+- Test period (2025-04 – 2026-08) is excluded from every backtest until the team opens it (`config.TEST_OPENED`).

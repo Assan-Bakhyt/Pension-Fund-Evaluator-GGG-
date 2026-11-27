@@ -1,6 +1,6 @@
 import type { Meta } from "../api";
 import { Card, Details, PageHeader, Table } from "../components/ui";
-import { month } from "../format";
+import { day, month } from "../format";
 import { useNames, useT } from "../i18n";
 import { useChoices } from "../state";
 
@@ -23,18 +23,18 @@ export default function DataPage() {
 
       <Card>
         <h2 className="mb-4 text-[20px] font-medium">{t.data.honestyTitle}</h2>
-        <dl className="grid gap-x-8 gap-y-3 text-sm md:grid-cols-[180px_minmax(0,1fr)]">
-          {t.data.hp(meta.pull_dates.join(", "), month(w.start), month(w.end)).map(([k, v]) => (
+        <dl className="grid gap-x-8 text-[15px] md:grid-cols-[180px_minmax(0,1fr)]">
+          {t.data.hp(meta.pull_dates.map(day).join(", "), month(w.start), month(w.end)).map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="font-medium text-ink">{k}</dt>
-              <dd className="m-0 text-ink-2">{v}</dd>
+              <dt className="border-line pt-3 font-medium text-ink md:border-b md:pb-3">{k}</dt>
+              <dd className="m-0 border-b border-line pt-1 pb-3 text-ink-2 md:pt-3">{v}</dd>
             </div>))}
         </dl>
       </Card>
 
       <Card>
         <h2 className="mb-2 text-[20px] font-medium">{t.data.limits}</h2>
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-2">
+        <ul className="list-disc space-y-1.5 pl-5 text-[15px] text-ink-2">
           {t.data.l.map((x) => <li key={x}>{x}</li>)}
         </ul>
       </Card>
@@ -42,16 +42,17 @@ export default function DataPage() {
       <Details summary={t.data.filesDetails}>
         <Table head={t.data.head} align={["l", "l", "l", "l", "l"]}
           rows={meta.sources.map((s) => [label(s), source(s), <code className="font-mono text-xs">{s.file}</code>,
-            s.first_date ? `${s.first_date} – ${s.last_date}` : `${s.first_month} – ${s.last_month}`, s.pull_date])} />
+            s.first_date ? `${day(s.first_date)} – ${day(s.last_date)}` : `${month(s.first_month)} – ${month(s.last_month)}`, day(s.pull_date)])} />
         <p className="mt-3 text-xs text-steel">{t.data.compNote}</p>
-        <p className="num mt-2 text-xs text-steel">{t.data.snap(meta.snapshot, meta.pull_dates.join(", "), meta.trials)}</p>
+        <p className="mt-2 text-xs text-steel">{t.data.update} <code className="font-mono text-ink">python scripts/fetch_data.py</code></p>
+        <p className="mt-2 text-xs text-steel">{t.data.methodsMore}</p>
+        <p className="num mt-2 text-xs text-steel">{t.data.snap(meta.snapshot, meta.pull_dates.map(day).join(", "), meta.trials)}</p>
       </Details>
 
       <Details summary={t.data.methodsDetails}>
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-2">
           {t.data.c(month(join.common_last_month)).map((x) => <li key={x}>{x}</li>)}
         </ul>
-        <p className="mt-3 text-xs text-steel">{t.data.methodsMore}</p>
       </Details>
     </>
   );
