@@ -77,6 +77,55 @@ facts:
     verified: false
     verified_by: null
 
+  - id: retirement_age_return_to_nbk
+    statement: >-
+      Pension savings managed by a private investment portfolio manager return to management by the
+      National Bank 10 working days before the retirement age (men 63, women 61), so a transfer to a
+      private manager is possible only below that age.
+    statement_i18n:
+      ru: >-
+        Пенсионные накопления из управления УИП возвращаются под управление Национального Банка за 10 рабочих
+        дней до достижения пенсионного возраста (мужчины 63, женщины 61), поэтому перевод в УИП возможен
+        только до этого возраста.
+      kk: >-
+        Зейнетақы жинақтары ИПБ басқаруынан зейнет жасына (ерлер 63, әйелдер 61) толуға 10 жұмыс күні
+        қалғанда Ұлттық Банк басқаруына қайтарылады, сондықтан ИПБ-ға аудару тек осы жасқа дейін мүмкін.
+    male: 63
+    female: 61
+    working_days_before: 10
+    effective_from: null
+    source_url: null
+    source_file: null            # TODO team: save the legal source to data/raw/legal/
+    source: "Team-stated 2026-12-03 (Social Code of the Republic of Kazakhstan; to be confirmed)"
+    as_of: "2026-12-03"
+    applied: true                # Strategy tab: age limit and projection horizon (pfe.core.advisor)
+    verified: false
+    verified_by: null
+
+  - id: opv_income_cap
+    statement: >-
+      Compulsory pension contributions (OPV) are 10% of monthly income, and the income they are calculated from
+      is capped at 50 minimum monthly wages (MZP), so the monthly OPV cannot exceed 10% × 50 MZP.
+    statement_i18n:
+      ru: >-
+        Обязательные пенсионные взносы (ОПВ) составляют 10% ежемесячного дохода, а доход для их расчёта
+        ограничен 50 минимальными заработными платами (МЗП), поэтому ОПВ в месяц не больше 10% × 50 МЗП.
+      kk: >-
+        Міндетті зейнетақы жарналары (МЗЖ) ай сайынғы табыстың 10%-ын құрайды, ал оларды есептеуге
+        алынатын табыс 50 ең төменгі жалақымен (ЕТЖ) шектеледі, сондықтан айлық МЗЖ 10% × 50 ЕТЖ-дан аспайды.
+    rate: 0.10
+    income_cap_mzp: 50
+    min_wage: 85000              # MZP for 2026, ₸ (Law on the republican budget); update every January
+    min_wage_year: 2026
+    effective_from: "2026-01-01"
+    source_url: null
+    source_file: null            # TODO team: save the Social Code article and the budget law to data/raw/legal/
+    source: "Team-stated 2026-12-03 (Social Code of the Republic of Kazakhstan; MZP 2026 from the budget law; to be confirmed)"
+    as_of: "2026-12-03"
+    applied: true                # Strategy tab: OPV input limit and contributions projection (pfe.core.advisor)
+    verified: false
+    verified_by: null
+
   - id: tansar_age_limits
     statement: "Tansar Capital: transfer allowed only for men under 60 and women under 58 (same as Alatau City Invest)."
     effective_from: null

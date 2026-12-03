@@ -1,0 +1,8 @@
+{
+  "source": "National Bank of Kazakhstan, official exchange rates (nationalbank.kz archive, Excel export)",
+  "series": "USD/KZT official rate, every calendar day",
+  "file": "nbk_usd_kzt.xlsx",
+  "url": "https://nationalbank.kz/ru/exchangerates/ezhednevnye-oficialnye-rynochnye-kursy-valyut/excel?rates%5B%5D=5&beginDate=01.09.2015&endDate=03.12.2026",
+  "pulled_at": "2026-12-03T02:11:13",
+  "bytes": 69616
+}

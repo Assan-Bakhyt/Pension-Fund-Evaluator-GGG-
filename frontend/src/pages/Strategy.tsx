@@ -4,11 +4,12 @@ import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Strategy as S } from "../api";
 import { Advanced, Card, ErrorBox, Fade, Loading, PageHeader, ResultHero, StepTitle, Table } from "../components/ui";
-import { Logo, Step1, useEntities } from "../entities";
+import { Logo, useEntities } from "../entities";
 import { kzt, kztAxis, month, monthShort, num, pct } from "../format";
 import { useNames, useT } from "../i18n";
 import { useAsync, useChoices, useDebounced } from "../state";
 import { useTheme } from "../theme";
+import Advisor from "./Advisor";
 
 const ORDER = ["strategy", "benchmark", "equal", "gmv"] as const;
 
@@ -121,88 +122,91 @@ export default function Strategy() {
 
   return (
     <>
-      <PageHeader eyebrow={t.st.eyebrow(month(meta.as_of))} title={t.st.title} lead={t.st.lead(b)} />
+      <PageHeader eyebrow={t.st.eyebrow(month(meta.as_of))} title={t.st.title} lead={t.adv.lead} />
 
-      <Card><Step1 /></Card>
+      <Advisor />
 
-      {q.error ? <ErrorBox error={q.error} /> : !d || !today || !past ? <Loading /> : (
-        <Fade busy={q.loading} className="flex flex-col gap-8">
-          <section className="flex flex-col gap-4" aria-label={t.st.recTitle}>
-            <StepTitle n="2" title={t.st.recTitle} lead={t.st.recLead(month(today.window.start), month(today.window.end))} help={t.st.howHelp} />
-            <ResultHero label={t.st.heroLabel(month(today.window.start), month(today.window.end))}
-              items={[
-                { label: t.st.swingRec, value: `±${pct(today.vol, 1)}`, strong: true },
-                { label: t.st.swingBench(b), value: `±${pct(today.vol_benchmark, 1)}` },
-                { label: t.st.realRec, value: pct(today.real_return, 1, true) },
-              ]}>
-              {today.fallback ? t.st.fallback(b) : t.st.heroNote(b, pct(today.real_return_benchmark, 1, true))}
-            </ResultHero>
-            <Split d={today} />
-          </section>
+      <Advanced summary={`B1 · ${t.st.pastTitle}`}>
 
-          <section className="flex flex-col gap-4" aria-label={t.st.pastTitle}>
-            <StepTitle n="3" title={t.st.pastTitle} lead={t.st.pastLead(month(past.window.start), month(past.window.end))} />
-            <Card className="flex flex-col gap-5">
-              <ul className="flex flex-col gap-2">
-                <Check ok={past.objectives.vol_below_benchmark}>{t.st.objVol(past.objectives.vol_below_benchmark, b)}</Check>
-                <Check ok={past.objectives.real_cagr_nonnegative}>{t.st.objReal(past.objectives.real_cagr_nonnegative)}</Check>
-              </ul>
-              <p className="text-sm text-steel">{t.st.objNote}</p>
-              <Table head={t.st.head} align={["l", "r", "r", "r", "r"]}
-                rows={ORDER.map((k) => {
-                  const p = past.portfolios[k];
-                  return [<span key="n" className={k === "strategy" ? "font-semibold text-ink" : ""}>{t.st.port[k](b)}</span>,
-                    `±${pct(p.vol, 1)}`, pct(p.real_cagr, 1, true), pct(p.mdd, 1), kzt(p.final_kzt)];
-                })} />
-            </Card>
-            <Card className="flex flex-col gap-4">
-              <h3 className="text-[17px] font-medium text-ink">{t.st.chartTitle(kzt(choices.amount))}</h3>
-              <PastChart d={past} />
-              {past.test_locked && <p className="text-sm text-steel">{t.st.testLocked}</p>}
-            </Card>
-          </section>
+        {q.error ? <ErrorBox error={q.error} /> : !d || !today || !past ? <Loading /> : (
+          <Fade busy={q.loading} className="flex flex-col gap-8">
+            <section className="flex flex-col gap-4" aria-label={t.st.recTitle}>
+              <StepTitle n="2" title={t.st.recTitle} lead={t.st.recLead(month(today.window.start), month(today.window.end))} help={t.st.howHelp} />
+              <ResultHero label={t.st.heroLabel(month(today.window.start), month(today.window.end))}
+                items={[
+                  { label: t.st.swingRec, value: `±${pct(today.vol, 1)}`, strong: true },
+                  { label: t.st.swingBench(b), value: `±${pct(today.vol_benchmark, 1)}` },
+                  { label: t.st.realRec, value: pct(today.real_return, 1, true) },
+                ]}>
+                {today.fallback ? t.st.fallback(b) : t.st.heroNote(b, pct(today.real_return_benchmark, 1, true))}
+              </ResultHero>
+              <Split d={today} />
+            </section>
 
-          <Advanced summary={t.st.adv}>
-            <Card>
-              <h3 className="mb-3 text-[17px] font-medium text-ink">{t.st.decTitle}</h3>
-              <Table head={t.st.decHead} align={["l", "l", "l", "l"]}
-                rows={past.decisions.map((x) => [month(x.decision), month(x.effective),
-                  !x.feasible ? t.st.decNone : x.executed ? t.st.decDone : t.st.decSame,
-                  x.weights ? Object.entries(x.weights).filter(([, w]) => w > 0.0005)
-                    .map(([k, w]) => `${labels[k]} ${pct(w, 0)}`).join(" · ") : "—"])} />
-            </Card>
-            <Card className="flex flex-col gap-3">
-              <h3 className="text-[17px] font-medium text-ink">{t.st.ratiosTitle}</h3>
-              <Table head={t.st.ratiosHead}
-                rows={ORDER.map((k) => {
-                  const p = past.portfolios[k];
-                  return [t.st.port[k](b), `${num(p.sharpe)} ± ${num(p.sharpe_se)}`, num(p.sortino), p.months];
-                })} />
-              {past.sharpe_diff && (
-                <p className="text-sm text-ink-2">{t.st.sharpeDiff(num(past.sharpe_diff.point, 2, true), num(past.sharpe_diff.lo, 2, true),
-                  num(past.sharpe_diff.hi, 2, true), past.sharpe_diff.zero_inside)}</p>)}
-            </Card>
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card>
-                <h3 className="mb-3 text-[17px] font-medium text-ink">{t.st.paramsTitle}</h3>
-                <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-2">
-                  {t.st.params(d.params.lookback, d.params.rebalance_every, d.params.min_history,
-                    d.excluded_by_register.map((k) => labels[k]).join(", ")).map((x) => <li key={x}>{x}</li>)}
+            <section className="flex flex-col gap-4" aria-label={t.st.pastTitle}>
+              <StepTitle n="3" title={t.st.pastTitle} lead={t.st.pastLead(month(past.window.start), month(past.window.end))} />
+              <Card className="flex flex-col gap-5">
+                <ul className="flex flex-col gap-2">
+                  <Check ok={past.objectives.vol_below_benchmark}>{t.st.objVol(past.objectives.vol_below_benchmark, b)}</Check>
+                  <Check ok={past.objectives.real_cagr_nonnegative}>{t.st.objReal(past.objectives.real_cagr_nonnegative)}</Check>
                 </ul>
-                <p className="mt-3 text-xs text-steel">Ledoit–Wolf δ = {num(today.shrinkage, 2)}</p>
+                <p className="text-sm text-steel">{t.st.objNote}</p>
+                <Table head={t.st.head} align={["l", "r", "r", "r", "r"]}
+                  rows={ORDER.map((k) => {
+                    const p = past.portfolios[k];
+                    return [<span key="n" className={k === "strategy" ? "font-semibold text-ink" : ""}>{t.st.port[k](b)}</span>,
+                      `±${pct(p.vol, 1)}`, pct(p.real_cagr, 1, true), pct(p.mdd, 1), kzt(p.final_kzt)];
+                  })} />
               </Card>
+              <Card className="flex flex-col gap-4">
+                <h3 className="text-[17px] font-medium text-ink">{t.st.chartTitle(kzt(choices.amount))}</h3>
+                <PastChart d={past} />
+                {past.test_locked && <p className="text-sm text-steel">{t.st.testLocked}</p>}
+              </Card>
+            </section>
+
+            <Advanced summary={t.st.adv}>
               <Card>
-                <h3 className="mb-3 text-[17px] font-medium text-ink">{t.st.basisTitle}</h3>
-                <ul className="space-y-1.5 text-sm">
-                  {BASIS.map(([title, url]) => (
-                    <li key={url}><a href={url} target="_blank" rel="noreferrer" className="text-ink underline-offset-2 hover:underline">{title}</a></li>))}
-                </ul>
+                <h3 className="mb-3 text-[17px] font-medium text-ink">{t.st.decTitle}</h3>
+                <Table head={t.st.decHead} align={["l", "l", "l", "l"]}
+                  rows={past.decisions.map((x) => [month(x.decision), month(x.effective),
+                    !x.feasible ? t.st.decNone : x.executed ? t.st.decDone : t.st.decSame,
+                    x.weights ? Object.entries(x.weights).filter(([, w]) => w > 0.0005)
+                      .map(([k, w]) => `${labels[k]} ${pct(w, 0)}`).join(" · ") : "—"])} />
               </Card>
-            </div>
-            <a href="#/rulelab" className="text-sm font-medium text-ink no-underline hover:underline">{t.st.labLink}</a>
-          </Advanced>
-        </Fade>
-      )}
+              <Card className="flex flex-col gap-3">
+                <h3 className="text-[17px] font-medium text-ink">{t.st.ratiosTitle}</h3>
+                <Table head={t.st.ratiosHead}
+                  rows={ORDER.map((k) => {
+                    const p = past.portfolios[k];
+                    return [t.st.port[k](b), `${num(p.sharpe)} ± ${num(p.sharpe_se)}`, num(p.sortino), p.months];
+                  })} />
+                {past.sharpe_diff && (
+                  <p className="text-sm text-ink-2">{t.st.sharpeDiff(num(past.sharpe_diff.point, 2, true), num(past.sharpe_diff.lo, 2, true),
+                    num(past.sharpe_diff.hi, 2, true), past.sharpe_diff.zero_inside)}</p>)}
+              </Card>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Card>
+                  <h3 className="mb-3 text-[17px] font-medium text-ink">{t.st.paramsTitle}</h3>
+                  <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink-2">
+                    {t.st.params(d.params.lookback, d.params.rebalance_every, d.params.min_history,
+                      d.excluded_by_register.map((k) => labels[k]).join(", ")).map((x) => <li key={x}>{x}</li>)}
+                  </ul>
+                  <p className="mt-3 text-xs text-steel">Ledoit–Wolf δ = {num(today.shrinkage, 2)}</p>
+                </Card>
+                <Card>
+                  <h3 className="mb-3 text-[17px] font-medium text-ink">{t.st.basisTitle}</h3>
+                  <ul className="space-y-1.5 text-sm">
+                    {BASIS.map(([title, url]) => (
+                      <li key={url}><a href={url} target="_blank" rel="noreferrer" className="text-ink underline-offset-2 hover:underline">{title}</a></li>))}
+                  </ul>
+                </Card>
+              </div>
+              <a href="#/rulelab" className="text-sm font-medium text-ink no-underline hover:underline">{t.st.labLink}</a>
+            </Advanced>
+          </Fade>
+        )}
+      </Advanced>
     </>
   );
 }

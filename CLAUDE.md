@@ -28,7 +28,7 @@
 | UI | `frontend/src/` | `api.ts` (TS-типы ответов + клиент), `state.tsx` (общий выбор), `entities.tsx` (реестр, picker, eligibility), `format.ts` (только форматирование), `i18n.tsx` (EN/RU/KZ), `pages/*.tsx`, `components/ui.tsx` |
 | Тесты | `tests/` | Known-answer на синтетике (`synthetic_data.py`), API, eligibility, mix, снапшот, canary |
 | Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py` |
-| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#35); источники данных |
+| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#48); источники данных |
 
 ### API (`app.py`)
 | Метод | Путь | Ядро |
@@ -95,6 +95,12 @@
 - Окна: warm-up 2021-04–2023-03, train 2023-04–2024-03, validation 2024-04–2025-03, **test 2025-04–2026-08 закрыт** (`config.TEST_OPENED = []`): никакой бэктест не использует тестовые месяцы. Открывает только команда.
 - Не утверждено командой (DECISIONS #40): execution delay (сейчас 0) и критерий ребалансировки (сейчас — любое изменение).
 - RED (только команда, без ИИ): тексты R3–R5, R8, toy example, объяснение canary, вердикт и limits в RESULT_CARD.md.
+
+### Advisor (вкладка «Стратегия», `core/advisor.py`) — `RULE_CARD_ADVISOR.md` (B1 — Updated Rule Card)
+- `RULE_CARD.md` — исходное исследовательское правило B1 (Rule Lab); `RULE_CARD_ADVISOR.md` — правило калькулятора Advisor (DECISIONS #46).
+- Доля НБ РК фиксирована, остаток — сетка 5 п.п. по УИП; Σ̂ = Ledoit–Wolf (`strategy.ledoit_wolf_cc`), μ_real = `strategy.real_mean` за 24 мес.; фильтр wᵀμ_real ≥ 0 для всех 5 целей; нет допустимой точки → INFEASIBLE / Do Nothing; сравнения: 100% НБ РК и та же цель без фильтра; валютный стресс — 5-й перцентиль месячных USD/KZT 2021-04–2026-08.
+- Открыто (не назначать): правило при равенстве (сейчас первая точка сетки), execution delay, порог ребалансировки, сценарная доходность для расчёта взносов.
+- Состав фондов = список карточки (`advisor.FUNDS`, R2/R7), сверяется с реестром (`outside_universe`); расчёт стартует с текущего месяца и подписан как сценарий; цель по умолчанию — минимум колебаний (DECISIONS #48).
 - `scripts/make_evidence.py` **дописывает строки в trials.csv при каждом запуске** — запускать только при изменении данных/правила; `--no-trials` пересобирает файлы без записи.
 
 ## 3. Команды
@@ -103,7 +109,7 @@
 # backend (из корня PENSION-FUND-)
 python -m venv .venv; .venv\Scripts\Activate.ps1; pip install -r requirements.txt
 python app.py                        # http://127.0.0.1:8000 (--no-browser, --port N)
-pytest -v                            # все тесты (сейчас: 124 passed, 2 skipped)
+pytest -v                            # все тесты (сейчас: 206 passed, 2 skipped)
 
 # frontend
 cd frontend; npm install
@@ -146,4 +152,4 @@ python scripts/make_evidence.py      # после обновления данн�
 - Пропущенные тесты: toy-backtest и toy-mix (заполняет команда).
 - B1 и Product Card называют безрисковой ставкой депозит — в коде базовая ставка (F1, DECISIONS #37); команде поправить документы.
 - На train+validation B1 = Do Nothing (все реальные средние < 0 в окнах с 2022 г.) — объяснить на защите.
-- Каталог не является git-репозиторием.
+- Git: remote `ggg` (Pension-Fund-Evaluator-GGG-), рабочая ветка `ga2`; версия Advisor 2.0 из архива автора — ветка `advisor-2.0`.

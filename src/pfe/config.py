@@ -46,6 +46,14 @@ STAT_CPI_SECTIONS_ELEMENT_ID = 1550    # "ИПЦ по 13 основным раз
 # time-weighted average of the rate in effect on each day of the month (DECISIONS #19).
 BASE_RATE_API_URL = "https://data.nationalbank.kz/api/v1/data/base-rate"
 BASE_RATE_FROM = "2020-01-01"
+# Official USD/KZT rate (Strategy tab: historical currency stress). NBK archive of daily official rates,
+# the page's own "Export to Excel" endpoint (rates[]=5 is USD). The rate in effect on the 1st of a month =
+# the rate at the END of the previous month (same convention as ENPF unit values). From the free float of
+# the tenge (20.08.2015, DECISIONS #44). The RSS by date (rss/get_rates.cfm) has no data for 28.07–28.08.2023.
+NBK_USD_KZT_EXCEL_URL = ("https://nationalbank.kz/ru/exchangerates/"
+                         "ezhednevnye-oficialnye-rynochnye-kursy-valyut/excel")
+NBK_USD_RATE_ID = 5
+USD_KZT_FROM = "01.09.2015"            # first rate date (= end of Aug 2015); the first monthly change is Sep 2015
 
 # Portfolio composition (instructor feedback F7): official ENPF disclosures on invest.enpf.kz
 ENPF_PORTFOLIO_URL = "https://invest.enpf.kz/api/invest/getPortfolioByIdNew"      # by asset class, monthly

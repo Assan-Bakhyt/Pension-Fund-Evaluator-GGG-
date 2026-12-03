@@ -72,3 +72,16 @@ When ENPF changes the register (a new manager, a closure, new age limits):
 None: ENPF, stat.gov.kz and nationalbank.kz data are public.
 
 Historical data and model scenarios — not a forecast guarantee, not investment advice.
+
+## Pension Advisor Kazakhstan 2.0
+
+После установки зависимостей (`python -m pip install -r requirements.txt`) запустите
+`python app.py` и откройте `http://127.0.0.1:8000`. Новый калькулятор доступен
+в существующей вкладке «Стратегия». Результаты прежней модели доступны там же
+в раскрываемом блоке B1.
+
+Экспертные стресс-шоки (таблица R7 карточки) и значения ползунков по умолчанию
+находятся в `config/advisor_demo.json`. Доходности, риск и доли USD берутся из
+сохранённых данных ЕНПФ, валютный шок — из официальных курсов НБ РК
+(`data/raw/nbk_usd_kzt.xlsx`). Расчёт на 24 месяца — сценарий, а не прогноз. Excel с 125 сценариями доступен в блоке
+«Методология и Excel», включая таблицу демонстрационных допущений.

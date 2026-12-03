@@ -6,12 +6,13 @@ import { useT } from "../i18n";
 import { useAsync, useChoices } from "../state";
 
 // Field titles are translated by key; the text the team writes in RULE_CARD.md is shown as written.
-function RuleCard({ card }: { card: RL["rule_card"] }) {
+// Also used by the Strategy tab for RULE_CARD_ADVISOR.md (`source` names that file).
+export function RuleCard({ card, source }: { card: RL["rule_card"]; source?: string }) {
   const t = useT();
   const keys = ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"];
   return (
     <div className="flex flex-col gap-4">
-      <span className="text-xs text-steel">{t.lab.cardSrc}</span>
+      <span className="text-xs text-steel">{source ?? t.lab.cardSrc}</span>
       <dl className="grid gap-3 md:grid-cols-2">
         {keys.map((k) => {
           const f = card[k];

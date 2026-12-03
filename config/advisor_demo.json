@@ -1,0 +1,11 @@
+{
+  "_note": "Strategy tab (Pension Advisor 2.0, RULE_CARD_ADVISOR.md). Returns, risk and currency shares are NOT set here: they come from the official ENPF snapshot in data/raw/ (last 24 common months; currency structure). The currency stress is the fx_stress percentile of monthly USD/KZT changes over the reference period of rule card R7 (official NBK rates, data/raw/nbk_usd_kzt.xlsx: month-ends 2021-03 – 2026-08, 65 changes). The three other stress shocks below are expert scenario assumptions, rule card R7 table (order: NBRK, HF, CENTRAS, BCC, ALATAU). The projection starts in the current calendar month (app.py), not on a fixed date.",
+  "horizon_months": 24,
+  "nbrk_presets": [100, 75, 50, 25, 0],
+  "example_fall": 0.10,
+  "fx_stress": {"percentile": 5, "horizon_months": 1, "start": "2021-04", "end": "2026-08"},
+  "slider_defaults": {"inflation": 10, "fx_change": -10},
+  "private_down": [-0.02, -0.08, -0.15, -0.06, -0.10],
+  "nbrk_down": [-0.10, -0.04, -0.05, -0.03, -0.05],
+  "market_crisis": [-0.08, -0.12, -0.15, -0.09, -0.12]
+}

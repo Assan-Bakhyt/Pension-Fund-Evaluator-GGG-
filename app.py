@@ -2,8 +2,9 @@
 app.py — the product, one command:  python app.py   ->  http://127.0.0.1:8000
 
 Serves the compiled React frontend (frontend/dist/, committed — no Node.js needed to run) and a JSON
-API. Rule from the brief: NO calculations here. Every number comes from pfe.core (views, evidence,
-forecast, eligibility) on the fixed data snapshot in data/raw/ (no download at start; update with
+API. Rule from the brief: NO calculations here. Every number comes from pfe.core (views, evidence, advisor,
+forecast, eligibility); this file only validates inputs, picks the data and formats files (Excel).
+Portfolio calculations use pfe.core on the fixed data snapshot in data/raw/ (no download at start; update with
 `python scripts/fetch_data.py`). Managers, colours and legal status come from config/ipm_registry.yaml
 (product v3). The Rule Lab payload is built by the same function that writes evidence/.
 """
@@ -11,21 +12,27 @@ forecast, eligibility) on the fixed data snapshot in data/raw/ (no download at s
 import argparse
 import functools
 import hashlib
+from io import BytesIO
 import json
 import webbrowser
 from datetime import date
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import openpyxl
+
 from pfe import config
+from pfe.core import advisor
 from pfe.core import eligibility as elig
+from pfe.core import metrics
 from pfe.core import views
 from pfe.core import rule as rule_module
-from pfe.data import enpf, registry, trials
+from pfe.data import cards, enpf, registry, trials
 from pfe.data.rulelab import build_rule_lab, strategy_cfg, strategy_data, strategy_pack
+from pfe.data.validate import DataValidationError
 
 DIST = config.ROOT / "frontend" / "dist"
 BOOT = {"block": config.BOOTSTRAP_BLOCK, "draws": config.BOOTSTRAP_DRAWS,
@@ -156,6 +163,10 @@ def meta():
                      "scenario_colour": reg["scenario_colour"], "scenario_colour_dark": reg["scenario_colour_dark"],
                      "scenario_line_width": reg.get("scenario_line_width", 3)},
         "transfer_rule": registry.fact("transfer_up_to_100pct", rules),
+        "retirement_rule": registry.fact(RETIREMENT_FACT, rules),
+        "opv_rule": _opv_rule(rules),
+        "advisor_horizon": ADVISOR_DEMO["horizon_months"], "advisor_defaults": ADVISOR_DEMO["slider_defaults"],
+        "advisor_rule_card": cards.read_rule_card(cards.ADVISOR_RULE_CARD),
         "windows": list(config.WINDOW_PRESETS), "default_window": config.DEFAULT_WINDOW, "window_dates": window_dates,
         "as_of": join["common_last_month"], "pull_dates": sorted({i["pull_date"] for i in infos}),
         "trials": n_trials, "rule_defined": rule_module.RULE_DEFINED, "snapshot": sig,
@@ -218,6 +229,134 @@ def _strategy(sig, age, sex, amount):
         "excluded_by_register": [e["data_key"] for e in registry.entities()
                                  if e["kind"] == "ipm" and e["transfer_status"] in cfg["exclude_status"]],
     }
+
+
+ADVISOR_DEMO = json.loads((config.ROOT / "config" / "advisor_demo.json").read_text(encoding="utf-8"))
+RETIREMENT_FACT = "retirement_age_return_to_nbk"
+OPV_CAP_FACT = "opv_income_cap"
+
+
+def _opv_rule(rules=None):
+    """The OPV income-cap fact plus the maximum monthly OPV computed by the core."""
+    fact = registry.fact(OPV_CAP_FACT, rules)
+    return {**fact, "max_contribution": advisor.opv_cap(fact)}
+
+
+class AdvisorInputs(BaseModel):
+    age: int = Field(30, ge=18, le=100)
+    sex: str = Field("male", pattern="^(male|female)$")
+    amount: float = Field(10_000_000, gt=0, le=1e15)
+    contribution: float = Field(60_000, ge=0, le=1e12)
+    contribution_growth: float = Field(10, ge=-100, le=1000)
+    growth_from_month: int = Field(13, ge=1, le=ADVISOR_DEMO["horizon_months"])
+    nbrk: float = Field(25, ge=0, le=100)
+    objective: str = "variance"     # not "equal": with three open managers it depends on the open tie-break
+    limit: int | None = None
+    inflation: float = Field(ADVISOR_DEMO["slider_defaults"]["inflation"], gt=-100, le=1000)
+    fx_change: float = Field(ADVISOR_DEMO["slider_defaults"]["fx_change"], ge=-100, le=1000)
+
+
+@functools.lru_cache(maxsize=2)
+def _advisor_inputs(signature):
+    """Rule card R2–R3 (RULE_CARD_ADVISOR.md): nominal mean, Ledoit–Wolf covariance and historical real mean
+    (last 24 common months of ENPF unit values and CPI), each fund's currency structure (ENPF, the Portfolios
+    page's numbers) and the USD/KZT stress over the rule card's reference period (official NBK rates)."""
+    frame, *_, comp = _snapshot(signature)
+    pi = metrics.inflation(frame[enpf.CPI_COL].dropna())
+    levels = advisor.levels_window(frame, required=pi)
+    fund_ccy = advisor.fund_currencies(comp)
+    rates, rates_info = enpf.load_usd_kzt()
+    fx = {**advisor.fx_stress(rates, **ADVISOR_DEMO["fx_stress"]), "source": rates_info["source"],
+          "file": rates_info["file"], "pull_date": rates_info["pull_date"]}
+    estimates = advisor.estimate(levels, pi)
+    # actual window; latest_return_month > end means newer fund returns wait for CPI
+    open_ipms = registry.strategy_universe(config.STRATEGY["exclude_status"])
+    counts = {k: int(frame[k].pct_change(fill_method=None).notna().sum()) for k in open_ipms if k in frame}
+    history = {"start": str(levels.index[1]), "end": str(levels.index[-1]), "months": advisor.HISTORY_MONTHS,
+               "latest_return_month": advisor.latest_return_month(frame),
+               "covariance": "ledoit_wolf", "shrinkage": estimates[4],
+               "outside_universe": advisor.outside_universe(open_ipms, counts)}
+    return estimates, fund_ccy, fx, history
+
+
+def _advisor_data():
+    """Inputs of the Strategy tab. A missing series -> 503 with status DATA_MISSING (never INFEASIBLE:
+    that status means the calculation ran and no tested portfolio met the constraints)."""
+    try:
+        estimates, fund_ccy, fx, history = _advisor_inputs(enpf.snapshot_signature())
+        return estimates, fund_ccy, advisor.usd_vector(fund_ccy), fx, history
+    except advisor.DataGap as exc:
+        detail = {"status": "DATA_MISSING", "code": "data_missing", "series": exc.series,
+                  "missing": exc.missing, "message": str(exc)}
+    except (ValueError, OSError, DataValidationError) as exc:      # e.g. a raw file missing from data/raw/
+        detail = {"status": "DATA_MISSING", "code": "data_missing", "series": "snapshot",
+                  "missing": [], "message": str(exc)}
+    raise HTTPException(503, detail)
+
+
+@app.post("/api/advisor")
+def advisor_result(inputs: AdvisorInputs):
+    """Strategy tab: NBK share + objective + stress-loss limit -> private split, cards per NBK share, projection."""
+    if inputs.objective not in advisor.OBJECTIVES or inputs.limit not in advisor.LIMITS:
+        raise HTTPException(422, {"code": "invalid", "message": "Unsupported objective or loss limit."})
+    rule = registry.fact(RETIREMENT_FACT)
+    if inputs.age >= rule[inputs.sex]:
+        raise HTTPException(422, {"code": "retirement_age",
+                                  "message": f"At {inputs.age} savings are already back with the National Bank "
+                                             f"(retirement age {rule[inputs.sex]})."})
+    opv = _opv_rule()
+    if inputs.contribution > opv["max_contribution"]:
+        raise HTTPException(422, {"code": "opv_cap",
+                                  "message": f"Monthly OPV cannot exceed {opv['max_contribution']:,.0f} ₸ "
+                                             f"(10% of income capped at {opv['income_cap_mzp']} minimum wages)."})
+    estimates, fund_ccy, _, fx, history = _advisor_data()
+    statuses = eligibility(inputs.age, inputs.sex, None)["statuses"]
+    allowed = [statuses[k]["allocatable"] for k in advisor.PRIVATE]
+    # the projection starts in the current calendar month (was a fixed "2026-12" in the demo config)
+    demo = {**ADVISOR_DEMO, "forecast_start": date.today().strftime("%Y-%m")}
+    res = advisor.calculate(estimates, demo, inputs, fund_ccy, fx["shock"], rule, allowed,
+                            opv["max_contribution"])
+    res["excluded"] = [{"key": k, "status": statuses[k]["status"]} for k, ok in zip(advisor.PRIVATE, allowed) if not ok]
+    res.update(history=history, usd_as_of=max(c["as_of"] for c in fund_ccy.values()), fx_stress=fx,
+               retirement_rule=rule, opv_rule=opv)
+    return res
+
+
+@app.get("/api/advisor/scenarios.xlsx")
+def advisor_scenarios():
+    estimates, fund_ccy, usd, fx, history = _advisor_data()
+    usd_as_of = max(c["as_of"] for c in fund_ccy.values())
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.title = "Scenarios"
+    sheet.append(list(advisor.COMPARISON_HEADER))
+    for row in advisor.comparison_rows(estimates, ADVISOR_DEMO, usd, fx["shock"]):
+        sheet.append(row)
+        for cell in sheet[sheet.max_row][6:]:
+            cell.number_format = "0.00%"
+    sheet.freeze_panes = "G2"
+    sheet.auto_filter.ref = sheet.dimensions
+    assumptions = book.create_sheet("Inputs")
+    assumptions.append(["Parameter", *advisor.FUNDS])
+    assumptions.append(["Annual return (ENPF, mean × 12)", *estimates[0].tolist()])
+    assumptions.append([f"Annual volatility (ENPF, Ledoit–Wolf δ = {estimates[4]:.3f}, √(Σ̂ × 12))",
+                        *(estimates[1].diagonal() ** 0.5).tolist()])
+    assumptions.append(["Historical real mean (monthly, CPI-deflated; floor wᵀμ ≥ 0)", *estimates[3].tolist()])
+    assumptions.append([f"USD share (ENPF currency structure, {usd_as_of})", *usd.tolist()])
+    for key in advisor.STRESSES[:-1]:
+        assumptions.append([f"{key} (expert shock)", *ADVISOR_DEMO[key]])
+    assumptions.append(["History", f"{history['start']} – {history['end']} ({history['months']} monthly returns)"])
+    assumptions.append(["FX stress (USD/KZT change × USD share)", fx["shock"],
+                        f"{fx['percentile']}th percentile of {fx['horizon_months']}-month changes of the official "
+                        f"USD/KZT rate, {fx['start']} – {fx['end']} ({fx['observations']} observations, NBK; "
+                        "rule card R7, PERCENTILE.INC)"])
+    assumptions.append(["Rules", "RULE_CARD_ADVISOR.md (B1 — Updated Rule Card); ties: first grid point "
+                        "(tie-break not yet approved)"])
+    output = BytesIO()
+    book.save(output)
+    return Response(output.getvalue(),
+                    media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="advisor-scenarios.xlsx"'})
 
 
 @app.get("/api/strategy")

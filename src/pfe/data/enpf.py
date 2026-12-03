@@ -74,6 +74,8 @@ CPI_FILE = "stat_cpi.xlsx"
 CPI_SECTIONS_FILE = "stat_cpisect.xlsx"
 DEPOSIT_FILE = "nbk_deposit_rates.xlsx"     # not loaded since GA2 (instructor feedback F1)
 BASE_RATE_FILE = "nbk_base_rate.json"
+USD_KZT_FILE = "nbk_usd_kzt.xlsx"            # official USD/KZT, every calendar day (NBK archive, Excel export)
+USD_KZT_RANGE = (50.0, 5_000.0)              # KZT per 1 USD
 
 # Column of the monthly frame holding the risk-free rate (NBK base rate, % per year)
 RF_COL = "base_rate_pct"
@@ -466,6 +468,40 @@ def load_base_rate():
 
 
 # =====================================================================
+# 3b'. Official USD/KZT rate (NBK archive of official rates; Strategy tab, currency stress)
+# =====================================================================
+
+def parse_usd_kzt(path: Path) -> pd.Series:
+    """
+    NBK Excel export (columns Date, USD_quant, USD; one row per calendar day) -> month -> KZT per 1 USD at
+    month-end. The rate in effect on the 1st of month M+1 is the rate at the end of month M (as for ENPF
+    unit values), so 01.10.2026 -> 2026-09. Checks: header, every calendar day present, values in range.
+    """
+    rows = _read_rows(path)
+    if not rows or tuple(rows[0][:3]) != ("Date", "USD_quant", "USD"):
+        raise DataValidationError(f"{path.name}: unexpected header {rows[0] if rows else None}")
+    days = pd.Series({pd.Timestamp(datetime.strptime(str(r[0]), "%d.%m.%Y")): float(r[2]) / float(r[1])
+                      for r in rows[1:] if r and r[0]}).sort_index()
+    if len(days) < 400 or (days.index.to_series().diff().dt.days.fillna(1) != 1).any():
+        raise DataValidationError(f"{path.name}: {len(days)} daily rates; every calendar day is expected")
+    s = month_end_levels(days).rename("usd_kzt")
+    return check_monthly(s, "USD/KZT", *USD_KZT_RANGE, min_rows=24)
+
+
+def load_usd_kzt():
+    """Returns (series: month -> KZT per USD at month-end, info) from the snapshot."""
+    path = raw_path(USD_KZT_FILE)
+    s = parse_usd_kzt(path)
+    info = {
+        "key": "USD_KZT", "label": "Official USD/KZT rate at month-end (rate in effect on the 1st of the next month)",
+        "source": "National Bank of Kazakhstan, official exchange rates (nationalbank.kz archive)",
+        "file": path.name, "pull_date": pull_date(path),
+        "first_month": str(s.index[0]), "last_month": str(s.index[-1]), "rows": len(s),
+    }
+    return s, info
+
+
+# =====================================================================
 # 3c. Portfolio composition (ENPF disclosures, invest.enpf.kz JSON, never edited) — feedback F7
 # =====================================================================
 
@@ -559,7 +595,8 @@ def build_monthly_dataset():
 # =====================================================================
 
 def _get(url: str, params=None) -> requests.Response:
-    resp = requests.get(url, params=params, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
+    # 300 s: the NBK Excel export of eleven years of daily rates is slow to build
+    resp = requests.get(url, params=params, timeout=300, headers={"User-Agent": "Mozilla/5.0"})
     resp.raise_for_status()
     return resp
 
@@ -616,6 +653,13 @@ def _sources():
         out.append({"name": currency_file(key), "url": config.ENPF_CURRENCY_URL, "params": {"id": api_id},
                     "meta": {**meta, "series": "Pension asset portfolio by currency, KZT, latest date"},
                     "check": parse_currency})
+    # Official USD/KZT, daily, from the free float of the tenge (Strategy tab: currency stress)
+    out.append({"name": USD_KZT_FILE, "url": config.NBK_USD_KZT_EXCEL_URL,
+                "params": {"rates[]": config.NBK_USD_RATE_ID, "beginDate": config.USD_KZT_FROM,
+                           "endDate": today.strftime("%d.%m.%Y")},
+                "meta": {"source": "National Bank of Kazakhstan, official exchange rates (nationalbank.kz archive, Excel export)",
+                         "series": "USD/KZT official rate, every calendar day"},
+                "check": parse_usd_kzt})
     return out
 
 
@@ -679,21 +723,27 @@ def _commit(pairs: list[tuple[Path, Path]]) -> None:
     shutil.rmtree(backup, ignore_errors=True)
 
 
-def refresh_raw_data() -> list[dict]:
+def refresh_raw_data(only: set[str] | None = None) -> list[dict]:
     """
-    Download every source, validate everything, then replace the canonical files in data/raw/.
-    All-or-nothing:
+    Download every source (or only the files named in `only`), validate everything, then replace the
+    canonical files in data/raw/. All-or-nothing:
       * a failed download or check -> the staged files are deleted, data/raw/ untouched;
       * a failed replace (e.g. a file locked on Windows) -> the files already replaced are
         restored from a backup, so data/raw/ is again exactly as before (see _commit).
     Data files and their .meta.json are staged and committed together.
     Returns the metadata written for each file.
     """
+    sources = _sources()
+    if only:
+        unknown = set(only) - {s["name"] for s in sources}
+        if unknown:
+            raise ValueError(f"unknown raw files {sorted(unknown)}")
+        sources = [s for s in sources if s["name"] in only]
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     staged = []          # (staged data path, final data path, metadata)
     pairs = []           # every (staged path, final path), data files and .meta.json files
     try:
-        for src in _sources():
+        for src in sources:
             resp = _get(src["url"], src["params"])
             final = RAW_DIR / src["name"]
             if final.suffix == ".xlsx" and not resp.content.startswith(b"PK"):   # an .xlsx is a zip archive
@@ -708,7 +758,9 @@ def refresh_raw_data() -> list[dict]:
             src["check"](tmp)
         # checks that need two files together
         tmp_of = {final.name: tmp for tmp, final, _ in staged}
-        combine_cpi(parse_cpi_main(tmp_of[CPI_FILE]), parse_cpi_sections(tmp_of[CPI_SECTIONS_FILE]))
+        if CPI_FILE in tmp_of or CPI_SECTIONS_FILE in tmp_of:
+            combine_cpi(parse_cpi_main(tmp_of.get(CPI_FILE, RAW_DIR / CPI_FILE)),
+                        parse_cpi_sections(tmp_of.get(CPI_SECTIONS_FILE, RAW_DIR / CPI_SECTIONS_FILE)))
         for tmp, final, meta in staged:
             tmp_meta = RAW_DIR / f"_staged_{meta_path(final).name}"
             tmp_meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

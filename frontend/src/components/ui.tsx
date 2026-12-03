@@ -86,6 +86,8 @@ export function NumberField({ label, value, onChange, suffix, step, min, max, hi
     min?: number; max?: number; hint?: string; help?: ReactNode; money?: boolean; error?: string | null; placeholder?: string }) {
   const id = useId();
   const errId = `${id}-err`;
+  // While typing, the money field shows what was typed (it may be empty); on blur it shows the value again.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-1.5">
@@ -95,9 +97,14 @@ export function NumberField({ label, value, onChange, suffix, step, min, max, hi
       <div className={`flex min-h-11 items-center rounded-ui bg-card pr-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-seafoam
         ${error ? "border-2 border-bad" : "border border-line"}`}>
         {money ? (
-          <input id={id} type="text" inputMode="numeric" autoComplete="off" value={value == null ? "" : groupDigits(value)}
+          <input id={id} type="text" inputMode="numeric" autoComplete="off" value={draft ?? (value == null ? "" : groupDigits(value))}
             placeholder={placeholder} aria-invalid={!!error} aria-describedby={error ? errId : undefined}
-            onChange={(e) => { const d = e.target.value.replace(/\D/g, ""); onChange(d === "" ? 0 : Number(d)); }}
+            onChange={(e) => {
+              const d = e.target.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+              setDraft(d === "" ? "" : groupDigits(Number(d)));
+              onChange(d === "" ? 0 : Number(d));
+            }}
+            onBlur={() => setDraft(null)}
             className="num w-full min-w-0 bg-transparent px-3 py-2 text-base text-ink outline-none focus-visible:outline-none" />
         ) : (
           <input id={id} type="number" inputMode="decimal" value={value != null && Number.isFinite(value) ? value : ""} min={min} max={max}

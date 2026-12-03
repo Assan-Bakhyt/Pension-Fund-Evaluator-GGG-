@@ -3,6 +3,7 @@ The ONLY way to update the raw data snapshot in data/raw/ (the app never downloa
 
 Run:  python scripts/fetch_data.py            download, validate, overwrite data/raw/, print a summary
       python scripts/fetch_data.py --check    no network: just load and summarise the current snapshot
+      python scripts/fetch_data.py --only nbk_usd_kzt.json    refresh one raw file, keep the rest
 
 Download is all-or-nothing: if any source fails or any check fails, data/raw/ is not changed.
 After a refresh, re-run scripts/make_evidence.py so evidence/ matches the new snapshot,
@@ -38,11 +39,13 @@ def summary():
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--check", action="store_true", help="do not download; summarise the current snapshot")
+    p.add_argument("--only", nargs="+", metavar="FILE",
+                   help="refresh only these raw files (e.g. nbk_usd_kzt.json); the rest of data/raw/ is kept")
     args = p.parse_args()
 
     if not args.check:
         try:
-            written = refresh_raw_data()
+            written = refresh_raw_data(set(args.only) if args.only else None)
         except RefreshRollbackError as e:
             print(f"Refresh FAILED and data/raw/ could NOT be restored automatically: {e}", file=sys.stderr)
             sys.exit(2)
