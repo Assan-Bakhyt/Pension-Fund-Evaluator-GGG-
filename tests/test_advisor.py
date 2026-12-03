@@ -578,3 +578,34 @@ def test_usd_kzt_snapshot_is_month_end_and_complete():
 def test_excel_scenarios(client):
     r = client.get("/api/advisor/scenarios.xlsx")
     assert r.status_code == 200 and r.content[:2] == b"PK"
+
+
+# ---------------------------------------------------------------- review 2026-12-03: universe, start date, default
+
+def test_outside_universe_flags_a_register_manager_ready_for_the_rule_card():
+    out = A.outside_universe(["NBRK", "HF", "CENTRAS", "BCC", "ALATAU", "TANSAR", "NEW"], {"TANSAR": 6, "NEW": 30})
+    assert out == [{"key": "TANSAR", "months": 6, "ready": False}, {"key": "NEW", "months": 30, "ready": True}]
+
+
+@needs_data
+def test_rule_card_universe_matches_the_register():
+    """FUNDS (rule card R2 / R7) are all in the register and open; an open register manager outside FUNDS must
+    have less than 24 months of returns. When this fails, the TEAM extends R2 and the R7 stress table."""
+    from pfe.data import registry
+    open_ipms = registry.strategy_universe(config.STRATEGY["exclude_status"])
+    assert set(A.FUNDS) <= set(open_ipms)
+    import app
+    app._advisor_inputs.cache_clear()
+    d = app._advisor_inputs(app.enpf.snapshot_signature())[3]
+    ready = [x["key"] for x in d["outside_universe"] if x["ready"]]
+    assert not ready, f"{ready} now have ≥ 24 months of returns: the team must add them to RULE_CARD_ADVISOR R2/R7"
+
+
+@needs_data
+def test_api_projection_starts_this_month_and_default_objective(client):
+    from datetime import date
+    d = client.post("/api/advisor", json={k: v for k, v in BODY.items() if k != "objective"}).json()
+    assert d["objective"] == "variance"
+    if d["status"] == "FEASIBLE" and d["months"]:
+        assert d["months"][0]["month"] == date.today().strftime("%Y-%m")
+    assert [x["key"] for x in d["history"]["outside_universe"]] == ["TANSAR"]

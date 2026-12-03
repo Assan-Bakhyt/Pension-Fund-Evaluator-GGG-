@@ -16,6 +16,9 @@ import pandas as pd
 from pfe.core.strategy import ledoit_wolf_cc, real_mean, sample_cov
 from pfe.core.views import currency_shares
 
+# The rule card's universe (R2) and the funds its stress table covers (R7): set by the team, not by the register.
+# The register is checked against it on every calculation (outside_universe): a register manager that is open
+# and has 24 months of returns but is not listed here is reported, so the team can extend R2/R7.
 FUNDS = ("NBRK", "HF", "CENTRAS", "BCC", "ALATAU")
 PRIVATE = FUNDS[1:]
 OBJECTIVES = ("return", "variance", "parity", "maximin", "equal")
@@ -41,6 +44,14 @@ class DataGap(ValueError):
 
 
 # ---------------------------------------------------------------------------------------- inputs
+
+def outside_universe(candidates, returns_count, funds=FUNDS, months=HISTORY_MONTHS):
+    """Register managers open to new transfers (`candidates`) that the rule card's universe leaves out, with their
+    number of monthly returns. `ready` = enough history for the optimisation: the rule card (R2 universe, R7 stress
+    table) must then be extended by the team — the calculator never adds a fund without its expert shocks."""
+    return [{"key": k, "months": int(returns_count.get(k, 0)), "ready": int(returns_count.get(k, 0)) >= months}
+            for k in candidates if k not in funds]
+
 
 def latest_return_month(frame, funds=FUNDS):
     """Last month with a month-end unit value of every fund (before the CPI requirement), or None."""

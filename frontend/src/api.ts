@@ -208,7 +208,8 @@ export type Advisor = AdvisorPick & {
   final_weights: number[] | null; targets: number[] | null; transfer: number | null; transfers: number[] | null;
   excluded: { key: string; status: Status }[];
   history: { start: string; end: string; months: number; latest_return_month: string | null;
-             covariance: string; shrinkage: number };
+             covariance: string; shrinkage: number;
+             outside_universe: { key: string; months: number; ready: boolean }[] };
   usd_as_of: string; retirement_rule: RetirementRule;
   opv_rule: OpvRule;
 };

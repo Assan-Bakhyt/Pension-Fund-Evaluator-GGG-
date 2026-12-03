@@ -203,11 +203,15 @@ function DataMissingBox({ e }: { e: DataMissing }) {
 function WindowNote({ d }: { d: A }) {
   const a = useT().adv;
   const h = d.history;
+  const names = useNames();
   const lag = h.latest_return_month != null && h.latest_return_month > h.end;
+  const out = h.outside_universe ?? [];
   return (
     <p className="text-sm text-steel">
       {a.windowLine(month(h.start), month(h.end), h.months)}
       {lag && <> {a.windowCpiLag(month(h.latest_return_month!), month(h.end))}</>}
+      {" "}{a.windowLive}
+      {out.length > 0 && <> {a.outside(out.map((x) => a.outsideItem(names[x.key] ?? x.key, x.months, x.ready)).join("; "))}</>}
     </p>);
 }
 
@@ -433,7 +437,7 @@ export default function Advisor() {
 
   // ---------------------------------------------------------------- step 2 & 3 settings
   // Scenario sliders start at the rule card's demo values (R7: inflation 10%, USD/KZT −10%; config/advisor_demo.json)
-  const [s, setS] = useState({ nbrk: 25, objective: "equal" as AdvisorObjective, limit: null as number | null,
+  const [s, setS] = useState({ nbrk: 25, objective: "variance" as AdvisorObjective, limit: null as number | null,
                                 inflation: meta.advisor_defaults.inflation, fx_change: meta.advisor_defaults.fx_change });
   const [step, setStep] = useState(1);
   const ready = choices.age != null && sex != null && !tooOld && !ageBad && choices.amount > 0 && !fromBad && !opvBad;
@@ -599,7 +603,7 @@ export default function Advisor() {
               <Card className="flex flex-col gap-4">
                 <div>
                   <h3 className="text-[17px] font-medium text-ink">{a.yearTitle(d.year.months)} · {month(d.year.month)}</h3>
-                  <p className="mt-1 text-sm text-steel">{a.yearLead}</p>
+                  <p className="mt-1 text-sm text-steel">{a.yearLead} {a.growthScenario(month(d.history.start), month(d.history.end))}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                   <Tile label={a.yearTotal} value={kzt(d.year.total)} />
@@ -629,6 +633,7 @@ export default function Advisor() {
               </Card>}
               {isFeasible(d) && <Card className="flex flex-col gap-4">
                 <h3 className="text-[17px] font-medium text-ink">{a.forecast(p.horizon_months)}</h3>
+                <p className="text-sm text-steel">{a.growthScenario(month(d.history.start), month(d.history.end))}</p>
                 <Table head={[a.forecast(p.horizon_months), a.outcome]} rows={[
                   [a.capital, kzt(d.total)], [a.inflow, kzt(d.contributions)],
                   [a.income, kzt(d.investment_income)], [a.endShare, pct(d.final_weights[0], 2)],

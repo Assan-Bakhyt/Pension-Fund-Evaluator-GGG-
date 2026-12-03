@@ -70,7 +70,7 @@ Sample of the raw decisions (2022): 24.02 13.50% · 26.04 14.00% · 26.07 14.50%
 | File | `nbk_usd_kzt.xlsx` + `.meta.json` (pulled 2026-12-03; `python scripts/fetch_data.py --only nbk_usd_kzt.xlsx`) |
 | Unit | ₸ per 1 USD, one value per calendar day |
 | Period | 01.09.2015 – pull date; monthly level = rate on the 1st of month M+1 (= end of M), first level 2015-08 = 237.66 |
-| How used | monthly change s_t = K_t/K_{t−1} − 1; 5th percentile over 135 months (2015-09 – 2026-11) = −3.93%, worst month 2022-05 (−7.10%) — the 1-month currency stress of the Strategy tab |
+| How used | monthly change s_t = K_t/K_{t−1} − 1; 5th percentile over the rule card's reference period only, 2021-04 – 2026-08 (65 changes, R7) = −3.75%, worst month 2022-05 (−7.10%) — the 1-month currency stress of the Strategy tab (DECISIONS #46; the earlier −3.93% over 2015-09 – 2026-11 is no longer used). The file keeps the rates from 2015 for reference |
 | Checks in code | `enpf.parse_usd_kzt`: header Date/USD_quant/USD, every calendar day present, values in [50, 5000], monthly series without gaps; snapshot test in `tests/test_advisor.py` |
 
 Why the Excel export and not the NBK RSS feed: the RSS archive has no rates for 28.07–28.08.2023, so a month-end value would be missing; the Excel export is complete and comes in one request (DECISIONS #44).

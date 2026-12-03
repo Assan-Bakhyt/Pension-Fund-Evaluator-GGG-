@@ -1,7 +1,9 @@
 """
 app.py — the product, one command:  python app.py   ->  http://127.0.0.1:8000
 
-Serves the compiled React frontend and a JSON API.
+Serves the compiled React frontend (frontend/dist/, committed — no Node.js needed to run) and a JSON
+API. Rule from the brief: NO calculations here. Every number comes from pfe.core (views, evidence, advisor,
+forecast, eligibility); this file only validates inputs, picks the data and formats files (Excel).
 Portfolio calculations use pfe.core on the fixed data snapshot in data/raw/ (no download at start; update with
 `python scripts/fetch_data.py`). Managers, colours and legal status come from config/ipm_registry.yaml
 (product v3). The Rule Lab payload is built by the same function that writes evidence/.
@@ -248,7 +250,7 @@ class AdvisorInputs(BaseModel):
     contribution_growth: float = Field(10, ge=-100, le=1000)
     growth_from_month: int = Field(13, ge=1, le=ADVISOR_DEMO["horizon_months"])
     nbrk: float = Field(25, ge=0, le=100)
-    objective: str = "equal"
+    objective: str = "variance"     # not "equal": with three open managers it depends on the open tie-break
     limit: int | None = None
     inflation: float = Field(ADVISOR_DEMO["slider_defaults"]["inflation"], gt=-100, le=1000)
     fx_change: float = Field(ADVISOR_DEMO["slider_defaults"]["fx_change"], ge=-100, le=1000)
@@ -268,9 +270,12 @@ def _advisor_inputs(signature):
           "file": rates_info["file"], "pull_date": rates_info["pull_date"]}
     estimates = advisor.estimate(levels, pi)
     # actual window; latest_return_month > end means newer fund returns wait for CPI
+    open_ipms = registry.strategy_universe(config.STRATEGY["exclude_status"])
+    counts = {k: int(frame[k].pct_change(fill_method=None).notna().sum()) for k in open_ipms if k in frame}
     history = {"start": str(levels.index[1]), "end": str(levels.index[-1]), "months": advisor.HISTORY_MONTHS,
                "latest_return_month": advisor.latest_return_month(frame),
-               "covariance": "ledoit_wolf", "shrinkage": estimates[4]}
+               "covariance": "ledoit_wolf", "shrinkage": estimates[4],
+               "outside_universe": advisor.outside_universe(open_ipms, counts)}
     return estimates, fund_ccy, fx, history
 
 
@@ -307,7 +312,9 @@ def advisor_result(inputs: AdvisorInputs):
     estimates, fund_ccy, _, fx, history = _advisor_data()
     statuses = eligibility(inputs.age, inputs.sex, None)["statuses"]
     allowed = [statuses[k]["allocatable"] for k in advisor.PRIVATE]
-    res = advisor.calculate(estimates, ADVISOR_DEMO, inputs, fund_ccy, fx["shock"], rule, allowed,
+    # the projection starts in the current calendar month (was a fixed "2026-12" in the demo config)
+    demo = {**ADVISOR_DEMO, "forecast_start": date.today().strftime("%Y-%m")}
+    res = advisor.calculate(estimates, demo, inputs, fund_ccy, fx["shock"], rule, allowed,
                             opv["max_contribution"])
     res["excluded"] = [{"key": k, "status": statuses[k]["status"]} for k, ok in zip(advisor.PRIVATE, allowed) if not ok]
     res.update(history=history, usd_as_of=max(c["as_of"] for c in fund_ccy.values()), fx_stress=fx,
