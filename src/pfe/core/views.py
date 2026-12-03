@@ -283,6 +283,13 @@ def risk(frame: pd.DataFrame, manager: str, benchmark: str, preset_months, amoun
 # Screen 3 — Portfolio composition (F7)
 # ---------------------------------------------------------------------
 
+def currency_shares(amounts: dict) -> dict:
+    """{currency: amount KZT} -> {currency: share of the total}, unrounded. The one formula behind the
+    Portfolios page's currency row and the Strategy tab's currency structure."""
+    total = sum(amounts.values())
+    return {k: x / total for k, x in amounts.items()}
+
+
 def composition(comp: dict, cmap: dict, labels: dict) -> dict:
     classes = cmap["classes"]
     funds = {}
@@ -298,6 +305,7 @@ def composition(comp: dict, cmap: dict, labels: dict) -> dict:
             by_class[cmap["map"][cat]] += x
         ccy = v["currency"]["amounts"]
         ccy_total = sum(ccy.values())
+        ccy_share = currency_shares(ccy)
         funds[key] = {
             "label": labels[key], "as_of": as_of, "portfolio": v["by_date"][as_of]["portfolio"],
             "total_kzt": total,
@@ -305,8 +313,8 @@ def composition(comp: dict, cmap: dict, labels: dict) -> dict:
             "categories": sorted([{"name": cat, "class": cmap["map"][cat], "share": x / total}
                                   for cat, x in amounts.items()], key=lambda d: -d["share"]),
             "currency_as_of": v["currency"]["as_of"],
-            "currency": sorted([{"code": k, "share": x / ccy_total} for k, x in ccy.items()], key=lambda d: -d["share"]),
-            "foreign_share": 1 - ccy.get("KZT", 0.0) / ccy_total,
+            "currency": sorted([{"code": k, "share": x} for k, x in ccy_share.items()], key=lambda d: -d["share"]),
+            "foreign_share": 1 - ccy_share.get("KZT", 0.0),
             "totals_match": abs(total / ccy_total - 1) < 0.005,
             "files": v["files"], "pull_date": v["pull_date"], "source": v["source"],
         }

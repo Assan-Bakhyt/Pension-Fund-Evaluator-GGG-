@@ -17,6 +17,9 @@ export type Entity = {
 };
 export type LegalFact = { id: string; statement: string; statement_i18n?: I18nText; effective_from: string | null;
   source: string; source_url: string | null; source_file: string | null; as_of: string; applied: boolean; verified: boolean };
+export type RetirementRule = LegalFact & { male: number; female: number; working_days_before: number };
+export type OpvRule = LegalFact & { rate: number; income_cap_mzp: number; min_wage: number; min_wage_year: number;
+  max_contribution: number };
 export type Status = "available" | "unavailable_age" | "depends_on_sex" | "age_unknown" | "closed_to_new_transfers"
   | "unknown_restriction" | "no_data";
 export type Eligibility = {
@@ -34,6 +37,9 @@ export type Meta = {
   entities: Entity[];
   registry: { as_of: string; source: string; scenario_colour: string; scenario_colour_dark: string; scenario_line_width: number };
   transfer_rule: LegalFact;
+  retirement_rule: RetirementRule; opv_rule: OpvRule; advisor_horizon: number;
+  advisor_defaults: { inflation: number; fx_change: number };
+  advisor_rule_card: Record<string, { title: string; text: string; red: boolean }>;
   forecast_limits: { min_age: number; max_retire_age: number };
   windows: string[]; default_window: string; window_dates: Record<string, { start: string; end: string }>;
   as_of: string; pull_dates: string[];
@@ -123,6 +129,13 @@ export class Refused extends Error {
   constructor(message: string, public code: string) { super(message); }
 }
 
+/** Strategy tab, HTTP 503: a series a required calculation needs is missing (status DATA_MISSING —
+ * the calculation did not run; not INFEASIBLE). Mirrors pfe.core.advisor.DataGap. */
+export type DataSeries = "returns" | "cpi" | "usd_kzt" | "currency" | "currency_date" | "snapshot";
+export class DataMissing extends Error {
+  constructor(message: string, public series: DataSeries, public missing: string[]) { super(message); }
+}
+
 export type StratSummary = { vol: number; real_cagr: number; cagr: number; mdd: number; sharpe: number; sharpe_se: number;
   sortino: number; months: number; final_kzt: number; path: Point[]; path_real: Point[] };
 export type StratDecision = { decision: string; effective: string; weights: Record<string, number> | null;
@@ -146,7 +159,69 @@ export type Strategy = {
   windows: Record<string, [string, string]>; costs: number[]; benchmark: string; excluded_by_register: string[];
 };
 
-export type EBlock = { title: string; status: "ok" | "awaiting_rule"; [k: string]: unknown };
+// Strategy tab (Pension Advisor 2.0): pfe.core.advisor via POST /api/advisor
+export type AdvisorObjective = "maximin" | "variance" | "parity" | "return" | "equal";
+export type AdvisorIn = {
+  age: number; sex: "male" | "female"; amount: number; contribution: number; contribution_growth: number;
+  growth_from_month: number; nbrk: number; objective: AdvisorObjective; limit: number | null;
+  inflation: number; fx_change: number;
+};
+// Rule card RULE_CARD_ADVISOR.md: INFEASIBLE = Do Nothing, so every portfolio field is null (no target weights)
+export type AdvisorBreach = "real_floor" | "loss_limit" | "no_manager";
+export type AdvisorPick = {
+  nbrk: number; private: number; objective: AdvisorObjective; limit: number | null; real_floor: boolean;
+  candidates: number;   // portfolios tested; 0 = refused before the weight grid (no private manager open)
+  status: "FEASIBLE" | "INFEASIBLE"; action: "TRANSFER" | "DO_NOTHING"; breach: AdvisorBreach[];
+  weights: number[] | null; private_weights: number[] | null; annual_return: number | null; volatility: number | null;
+  real_mean: number | null; real_hist: number | null;
+  stresses: Record<string, number> | null; worst: number | null; usd_share: number | null;
+};
+/** 100% NBK (benchmark, always computed) or the same objective without the real-return floor (R6). */
+export type AdvisorComparison = {
+  weights: number[] | null; annual_return: number | null; volatility: number | null; real_mean: number | null;
+  real_hist: number | null; real_return: number | null; real_floor_ok: boolean | null; worst: number | null;
+  loss: number | null; status?: "FEASIBLE" | "INFEASIBLE"; breach?: AdvisorBreach[]; limit_ok?: boolean;
+};
+export type AdvisorCheck = { total: number; weights_now: number[]; targets: number[]; transfer: number; transfers: number[] };
+export type ClientCurrency = {
+  complete: boolean; missing: string[]; dates: string[]; as_of: string | null;
+  currencies: { code: string; share: number; amount: number; by_fund: Record<string, number> }[];
+  fund_shares?: Record<string, Record<string, number>>;
+};
+export type FxStress = { shock: number; percentile: number; horizon_months: number; start: string; end: string;
+  observations: number; worst: number; worst_month: string; source: string; file: string; pull_date: string };
+export type Advisor = AdvisorPick & {
+  funds: string[]; initial: number[] | null; loss: number | null; real_return: number | null; fx_effect: number | null;
+  currency: ClientCurrency | null; fx_stress: FxStress;
+  comparisons: { benchmark: AdvisorComparison; no_floor: AdvisorComparison };
+  covariance: "ledoit_wolf"; shrinkage: number;
+  fx: { change: number; usd_share: number; usd_value: number; effect: number; after: number } | null;
+  profile: { retire_age: number; years_to_retirement: number; months_to_retirement: number; horizon_months: number;
+    contributions_12m: number; contributions_to_capital: number; contribution_after_growth: number;
+    contribution_cap: number | null; growth_capped: boolean;
+    example_fall: number; example_after_fall: number;
+    limit_examples: { limit: number; loss: number; after: number }[] };
+  cards: (AdvisorPick & { loss: number | null })[];
+  months: { month: string; balances: number[]; contribution: number; total: number }[];
+  year: (AdvisorCheck & { month: string; months: number; contributions: number; income: number }) | null;
+  total: number | null; contributions: number | null; investment_income: number | null;
+  final_weights: number[] | null; targets: number[] | null; transfer: number | null; transfers: number[] | null;
+  excluded: { key: string; status: Status }[];
+  history: { start: string; end: string; months: number; latest_return_month: string | null;
+             covariance: string; shrinkage: number };
+  usd_as_of: string; retirement_rule: RetirementRule;
+  opv_rule: OpvRule;
+};
+/** A FEASIBLE result: target weights, allocation, currency block and projection are all present. */
+export type AdvisorFeasible = Advisor & {
+  weights: number[]; private_weights: number[]; annual_return: number; volatility: number; real_mean: number;
+  real_hist: number; stresses: Record<string, number>; worst: number; usd_share: number; initial: number[];
+  loss: number; real_return: number; currency: ClientCurrency; total: number; contributions: number;
+  investment_income: number; final_weights: number[]; targets: number[]; transfer: number; transfers: number[];
+};
+export const isFeasible = (d: Advisor): d is AdvisorFeasible => d.status === "FEASIBLE";
+
+export type EBlock ={ title: string; status: "ok" | "awaiting_rule"; [k: string]: unknown };
 export type RuleLab = {
   status: "ok" | "rule_not_defined";
   rule_card: Record<string, { title: string; text: string; red: boolean }>;
@@ -188,6 +263,22 @@ export const api = {
       const d = await r.json().catch(() => ({}));
       const det = d.detail ?? {};
       throw new Refused(typeof det === "string" ? det : (det.message ?? JSON.stringify(det)), det.code ?? "invalid");
+    }
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  },
+  advisor: async (body: AdvisorIn): Promise<Advisor> => {
+    const r = await fetch("/api/advisor", { method: "POST", headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify(body) });
+    if (r.status === 422) {
+      const d = await r.json().catch(() => ({}));
+      const det = d.detail ?? {};
+      throw new Refused(typeof det === "string" ? det : (det.message ?? JSON.stringify(det)), det.code ?? "invalid");
+    }
+    if (r.status === 503) {
+      const det = (await r.json().catch(() => ({}))).detail ?? {};
+      if (det.status === "DATA_MISSING") throw new DataMissing(det.message ?? "", det.series, det.missing ?? []);
+      throw new Error(typeof det === "string" ? det : JSON.stringify(det));
     }
     if (!r.ok) throw new Error(await r.text());
     return r.json();

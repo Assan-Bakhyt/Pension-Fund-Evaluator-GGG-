@@ -62,6 +62,19 @@ All series are monthly and in **KZT**. Every raw file in `data/raw/` is kept exa
 
 Sample of the raw decisions (2022): 24.02 13.50% · 26.04 14.00% · 26.07 14.50% · 27.10 16.00% · 06.12 16.75%. [team: cross-check two dates against NBK press releases.]
 
+## 3a. Official USD/KZT rate (Strategy tab, currency stress)
+
+| Item | Value |
+|---|---|
+| Source | National Bank of Kazakhstan, official market exchange rates, Excel export `https://nationalbank.kz/ru/exchangerates/ezhednevnye-oficialnye-rynochnye-kursy-valyut/excel?rates[]=5&beginDate=01.09.2015&endDate=<today>` (`rates[]=5` = USD) |
+| File | `nbk_usd_kzt.xlsx` + `.meta.json` (pulled 2026-12-03; `python scripts/fetch_data.py --only nbk_usd_kzt.xlsx`) |
+| Unit | ₸ per 1 USD, one value per calendar day |
+| Period | 01.09.2015 – pull date; monthly level = rate on the 1st of month M+1 (= end of M), first level 2015-08 = 237.66 |
+| How used | monthly change s_t = K_t/K_{t−1} − 1; 5th percentile over 135 months (2015-09 – 2026-11) = −3.93%, worst month 2022-05 (−7.10%) — the 1-month currency stress of the Strategy tab |
+| Checks in code | `enpf.parse_usd_kzt`: header Date/USD_quant/USD, every calendar day present, values in [50, 5000], monthly series without gaps; snapshot test in `tests/test_advisor.py` |
+
+Why the Excel export and not the NBK RSS feed: the RSS archive has no rates for 28.07–28.08.2023, so a month-end value would be missing; the Excel export is complete and comes in one request (DECISIONS #44).
+
 ## 3b. Tenge deposit rate — NOT USED SINCE GA2
 
 Instructor feedback F1 (GA1 defence): no comparison with deposits, and the deposit rate is not the risk-free rate either (DECISIONS #19). `nbk_deposit_rates.xlsx` stays in `data/raw/` (raw files are never deleted) but is no longer loaded into any view or refreshed. Its GA1 description and checks remain in git history.
@@ -94,7 +107,7 @@ Default: **trailing windows ending at the latest month with every series** — L
 
 | Item | Value | Source / status |
 |---|---|---|
-| Mandatory pension contribution (OPV) | 10% of monthly income, editable on screen | Social Code of the Republic of Kazakhstan (secondary sources cite art. 249); income cap of 50 minimum wages not modelled. **[team: confirm the article on adilet.zan.kz]** |
+| Mandatory pension contribution (OPV) | 10% of monthly income, editable on screen | Social Code of the Republic of Kazakhstan (secondary sources cite art. 249); income cap of 50 minimum wages applied on the Strategy tab (fact `opv_income_cap` in `config/pension_rules.yaml`: OPV ≤ 10% × 50 × MZP = 425 000 ₸ a month in 2026), not on the Forecast screen. **[team: confirm the article on adilet.zan.kz]** |
 | Employer contribution (OPVR, 1.5% in 2024 rising to 5% by 2028) | not modelled | enpf.kz materials; stated as a limit on the Forecast screen |
 | Transfer to a private manager | the chosen share of **today's balance**; new contributions stay with ENPF/NBK | press reports (Sept 2026: up to 100%, earlier 50%, minimum-sufficiency thresholds). **[team: confirm with enpf.kz / adilet.zan.kz]** |
 | History used for scenarios | the manager's and ENPF's monthly returns and CPI on their common months (BCC: Apr 2021 – Sep 2026) | §1, §2 |

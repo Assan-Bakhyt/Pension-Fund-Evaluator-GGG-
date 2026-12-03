@@ -10,7 +10,8 @@ from pathlib import Path
 
 from pfe import config
 
-RULE_CARD = config.ROOT / "RULE_CARD.md"
+RULE_CARD = config.ROOT / "RULE_CARD.md"                    # B1, the original research rule (Rule Lab, GA2)
+ADVISOR_RULE_CARD = config.ROOT / "RULE_CARD_ADVISOR.md"    # B1 — Updated Rule Card: the Strategy tab (Advisor)
 RESULT_CARD = config.ROOT / "RESULT_CARD.md"
 RED_FIELDS = {"R3", "R4", "R5", "R8"}
 

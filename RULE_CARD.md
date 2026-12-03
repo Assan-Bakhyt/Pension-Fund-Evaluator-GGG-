@@ -1,5 +1,9 @@
 # RULE_CARD.md — B1 (team text, not frozen yet)
 
+Scope: the ORIGINAL B1 research rule — pfe.core.strategy, the "B1" block of the Strategy tab, the Rule Lab and the
+evidence pack E1–E8. The Strategy tab calculator (Pension Advisor) follows RULE_CARD_ADVISOR.md
+(B1 — Updated Rule Card, docs/brief/B1_Updated_Rule_Card.pdf); B1 is kept as the research rule for comparison.
+
 Source: docs/brief/B1 — Rule Card- Investment Strategy.docx.pdf, written by the team (transcribed unchanged except
 where marked "Note"). Frozen at gate G2 (tag `freeze-w13`); any later change is declared in DECISIONS.md and
 counted as a trial. Fields R3–R5 and R8 are RED: written by the team without AI.
