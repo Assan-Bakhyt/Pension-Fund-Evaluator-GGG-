@@ -7,31 +7,33 @@ import { useT } from "../i18n";
 import { Unverified, useEligibility, useEntities, useRegText } from "../entities";
 import { retireAgeFor, useChoices } from "../state";
 import { useTheme } from "../theme";
+import { GlowDefs, useChart } from "../components/chart";
 
 function Fan({ opt, base, unit, mk }: { opt: FcOption; base: FcOption; unit: "nominal" | "real"; mk: string }) {
-  const { colors } = useTheme();
-  const { colour } = useEntities();
   const t = useT();
   const rows = useMemo(() => opt[unit].map((r, i) => ({
     age: r.age, outer: [r.p5, r.p95], inner: [r.p25, r.p75], p50: r.p50, enpf: base[unit][i]?.p50,
   })), [opt, base, unit]);
-  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 12 }, tickLine: false };
+  const c = useChart();
+  const axis = c.axis;
   const names: Record<string, string> = { outer: t.fc.outer, inner: t.fc.inner, p50: t.fc.p50, enpf: t.fc.medBench(t.common.bench) };
   return (
-    <ResponsiveContainer width="100%" height={380}>
+    <div className="rounded-[18px] bg-[#101d36] p-3 sm:p-4 dark:bg-[#0a1624]"><ResponsiveContainer width="100%" height={380}>
       <ComposedChart data={rows} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke={colors.grid} />
+        <GlowDefs id="glow-fan" />
+        <CartesianGrid {...c.grid} />
         <XAxis dataKey="age" {...axis} tickFormatter={(a: number) => t.fc.ageTick(a)} minTickGap={28} />
         <YAxis {...axis} tickFormatter={(v) => kztAxis(v)} width={64} domain={["auto", "auto"]} />
-        <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 }}
+        <Tooltip cursor={c.cursor} contentStyle={{ background: "#ffffff", border: "0", borderRadius: 14, fontSize: 13, color: "#0e1a33",
+          boxShadow: "0 10px 30px rgba(0,0,0,0.35)" }} labelStyle={{ color: "#5a6578", fontWeight: 600 }}
           labelFormatter={(a) => t.fc.ageTick(a)}
           formatter={(v: number | number[], k: string) => [Array.isArray(v) ? `${kztShort(v[0])} – ${kztShort(v[1])}` : kztShort(v), names[k] ?? k]} />
-        <Area dataKey="outer" stroke="none" fill={colour(mk)} fillOpacity={0.12} isAnimationActive={false} />
-        <Area dataKey="inner" stroke="none" fill={colour(mk)} fillOpacity={0.22} isAnimationActive={false} />
-        <Line dataKey="p50" stroke={colour(mk)} strokeWidth={3} dot={false} isAnimationActive={false} />
-        <Line dataKey="enpf" stroke={colors.benchmark} strokeWidth={2.2} strokeDasharray="8 5" dot={{ r: 3, fill: colors.benchmark, strokeWidth: 0 }} isAnimationActive={false} />
+        <Area type="monotone" dataKey="outer" stroke="none" fill={c.colour(mk)} fillOpacity={0.14} isAnimationActive={false} />
+        <Area type="monotone" dataKey="inner" stroke="none" fill={c.colour(mk)} fillOpacity={0.26} isAnimationActive={false} />
+        <Line type="monotone" dataKey="p50" stroke={c.colour(mk)} strokeWidth={3.2} filter="url(#glow-fan)" dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="enpf" stroke={c.palette.benchmark} strokeWidth={2.2} strokeDasharray="8 5" dot={{ r: 3, fill: c.palette.benchmark, strokeWidth: 0 }} isAnimationActive={false} />
       </ComposedChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 

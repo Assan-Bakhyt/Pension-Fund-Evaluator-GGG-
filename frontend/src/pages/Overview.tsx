@@ -9,6 +9,7 @@ import { day, kzt, kztAxis, month, monthShort, num, pct, pp } from "../format";
 import { useNames, useT } from "../i18n";
 import { useAsync, useChoices, useDebounced, useSelection } from "../state";
 import { useTheme } from "../theme";
+import { PillTip, useChart } from "../components/chart";
 
 const ANIM = { isAnimationActive: true, animationDuration: 550, animationEasing: "ease-out" as const };
 
@@ -45,8 +46,6 @@ function useWide(min = 640) {
 }
 
 
-const tipStyle = { contentStyle: { background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 },
-                   labelStyle: { color: "var(--c-ink)" } };
 
 /** Funds on the chart, in register order (the API returns only the ticked ones). */
 function useShown(data: O) {
@@ -57,8 +56,8 @@ function useShown(data: O) {
 const CHART_H = 360, PLOT_TOP = 8, PLOT_H = CHART_H - PLOT_TOP - 30;   // 30 = height of the month axis
 
 function GrowthChart({ data, view, mix, only }: { data: O; view: "growth" | "annual"; mix?: M; only?: string[] }) {
-  const { colors } = useTheme();
-  const { style, scenario } = useEntities();
+  const c = useChart();
+  const { style } = useEntities();
   const { meta } = useChoices();
   const labels = useNames();
   const t = useT();
@@ -106,54 +105,55 @@ function GrowthChart({ data, view, mix, only }: { data: O; view: "growth" | "ann
     return Object.fromEntries(ys.map((x) => [x.k, x.y]));
   }, [rows, domain, lineKeys.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 12 }, tickLine: false };
+  const axis = c.axis;
   const wide = useWide();
 
   if (view === "annual") {
     return (
-      <ResponsiveContainer width="100%" height={360}>
+      <div className="rounded-[18px] bg-[#101d36] p-3 sm:p-4 dark:bg-[#0a1624]"><ResponsiveContainer width="100%" height={360}>
         <BarChart data={years} margin={{ top: 8, right: 8, left: 8, bottom: 0 }} barGap={2}>
-          <CartesianGrid vertical={false} stroke={colors.grid} />
+          <CartesianGrid {...c.grid} />
           <XAxis dataKey="year" {...axis} />
           <YAxis {...axis} tickFormatter={(v) => pct(v, 0)} width={48} />
-          <ReferenceLine y={0} stroke={colors.text} />
-          <Tooltip {...tipStyle} formatter={(v: number, k: string) => [pct(v, 1), names[k]]} />
+          <ReferenceLine y={0} stroke={c.zero} />
+          <Tooltip cursor={{ fill: "rgba(255,255,255,0.06)" }} content={<PillTip valueFormat={(v) => pct(v, 1)} nameFormat={(k) => names[k]} colourOf={c.colour} />} />
           {keys.map((k) => {
             const s = style(k);
-            return <Bar key={k} dataKey={k} fill={s.stroke} fillOpacity={s.opacity} radius={[2, 2, 0, 0]} {...ANIM} />;
+            return <Bar key={k} dataKey={k} fill={c.colour(k)} fillOpacity={s.opacity} radius={[6, 6, 0, 0]} {...ANIM} />;
           })}
         </BarChart>
-      </ResponsiveContainer>
+      </ResponsiveContainer></div>
     );
   }
   // End labels in ink for contrast; the line colour is carried by the marker next to the name
   const endLabel = (k: string) => (p: { x?: number; index?: number }) => {
     if (p.index !== rows.length - 1 || p.x == null || labelY[k] == null) return <g />;
-    const s = k === "__mix" ? { stroke: scenario, opacity: 1 } : style(k);
+    const s = k === "__mix" ? { stroke: c.scenario, opacity: 1 } : { ...style(k), stroke: c.colour(k) };
     return (
       <g>
         <circle cx={p.x + 10} cy={labelY[k]} r={4} fill={s.stroke} fillOpacity={Math.max(s.opacity, 0.6)} />
-        <text x={p.x + 18} y={labelY[k] + 4} fontSize={13} fontWeight={600} fill="var(--c-ink)">{names[k]}</text>
+        <text x={p.x + 18} y={labelY[k] + 4} fontSize={13} fontWeight={600} fill="#ffffff">{names[k]}</text>
       </g>);
   };
   return (
-    <ResponsiveContainer width="100%" height={CHART_H}>
+    <div className="rounded-[18px] bg-[#101d36] p-3 sm:p-4 dark:bg-[#0a1624]"><ResponsiveContainer width="100%" height={CHART_H}>
       <LineChart data={rows} margin={{ top: PLOT_TOP, right: wide ? 150 : 8, left: wide ? 8 : 0, bottom: 0 }}>
-        <CartesianGrid vertical={false} stroke={colors.grid} />
+        <CartesianGrid {...c.grid} />
         <XAxis dataKey="month" {...axis} tickFormatter={monthShort} minTickGap={40} />
         <YAxis {...axis} tickFormatter={(v) => kztAxis(v)} width={wide ? 64 : 52} domain={[domain[0], domain[1]]} ticks={ticks} allowDataOverflow />
-        <Tooltip {...tipStyle} labelFormatter={(m) => month(String(m))} formatter={(v: number, k: string) => [kzt(v), names[k]]}
-          itemSorter={(i) => -(i.value as number)} />
-        <Line dataKey="prices" stroke={colors.text} strokeWidth={1.4} strokeDasharray="2 4" dot={false} {...ANIM} />
+        <Tooltip cursor={c.cursor} itemSorter={(i) => -(i.value as number)} content={<PillTip labelFormat={month}
+          valueFormat={(v) => kzt(v)} nameFormat={(k) => (k === "prices" ? t.ov.prices : names[k])}
+          colourOf={(k) => (k === "__mix" ? c.scenario : k === "prices" ? c.text : c.colour(k))} />} />
+        <Line dataKey="prices" stroke={c.text} strokeWidth={1.4} strokeDasharray="2 4" dot={false} {...ANIM} />
         {keys.map((k) => {
           const s = style(k);
-          return <Line key={k} type="monotone" dataKey={k} stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dash}
+          return <Line key={k} type="monotone" dataKey={k} stroke={c.colour(k)} strokeWidth={s.width + 0.4} strokeDasharray={s.dash}
             strokeOpacity={s.opacity} dot={false} connectNulls={false} label={wide ? endLabel(k) : undefined} {...ANIM} />;
         })}
-        {mix && <Line dataKey="__mix" stroke={scenario} strokeWidth={meta.registry.scenario_line_width} strokeDasharray="7 4"
+        {mix && <Line type="monotone" dataKey="__mix" stroke={c.scenario} strokeWidth={meta.registry.scenario_line_width} strokeDasharray="7 4"
           dot={false} label={wide ? endLabel("__mix") : undefined} {...ANIM} />}
       </LineChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 
@@ -257,44 +257,43 @@ function SplitCard({ focus }: { focus: string }) {
 
 /** Every ticked fund on one picture: growth a year vs typical yearly swing (same window). */
 function RiskReturnMap({ data, focus, mix }: { data: O; focus: string | null; mix?: M }) {
-  const { colors } = useTheme();
-  const { style, scenario } = useEntities();
+  const c = useChart();
+  const { style } = useEntities();
   const { meta } = useChoices();
   const labels = useNames();
   const t = useT();
   const pts = useShown(data).filter((k) => data.specialists[k]).map((k) => {
     const s = data.specialists[k] as Spec;
-    return { key: k, x: s.vol, y: s.cagr, label: labels[k], color: style(k).stroke, opacity: style(k).opacity };
+    return { key: k, x: s.vol, y: s.cagr, label: labels[k], color: c.colour(k), opacity: style(k).opacity };
   });
   if (mix && mix.window.months != null && mix.window.months >= 12)
-    pts.push({ key: "__mix", x: mix.vol, y: mix.cagr, label: t.mix.mixLine, color: scenario, opacity: 1 });
+    pts.push({ key: "__mix", x: mix.vol, y: mix.cagr, label: t.mix.mixLine, color: c.scenario, opacity: 1 });
   const below = new Set(pts.filter((p, i) => pts.some((q, j) => j < i && Math.abs(q.x - p.x) < 0.008 && Math.abs(q.y - p.y) < 0.008)).map((p) => p.key));
-  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 12 }, tickLine: false };
+  const axis = c.axis;
   const Dot = (p: { cx?: number; cy?: number; payload?: (typeof pts)[number] }) => {
     if (p.cx == null || p.cy == null || !p.payload) return <g />;
     const strong = p.payload.key === focus || p.payload.key === meta.benchmark.key || p.payload.key === "__mix";
     return (
       <g>
-        <circle cx={p.cx} cy={p.cy} r={strong ? 7 : 5.5} fill={p.payload.color} fillOpacity={p.payload.opacity} stroke="var(--c-card)" strokeWidth={1.5} />
+        <circle cx={p.cx} cy={p.cy} r={strong ? 7 : 5.5} fill={p.payload.color} fillOpacity={p.payload.opacity} stroke="#101d36" strokeWidth={2} />
         <text x={below.has(p.payload.key) ? p.cx : p.cx + 10} y={below.has(p.payload.key) ? p.cy - 12 : p.cy + 4}
-          textAnchor={below.has(p.payload.key) ? "middle" : "start"} fontSize={12} fill="var(--c-ink)" fontWeight={strong ? 600 : 400}>{p.payload.label}</text>
+          textAnchor={below.has(p.payload.key) ? "middle" : "start"} fontSize={12} fill="#ffffff" fontWeight={strong ? 600 : 400}>{p.payload.label}</text>
       </g>);
   };
   return (
-    <ResponsiveContainer width="100%" height={300}>
+    <div className="rounded-[18px] bg-[#101d36] p-3 sm:p-4 dark:bg-[#0a1624]"><ResponsiveContainer width="100%" height={300}>
       <ScatterChart margin={{ top: 10, right: 110, left: 8, bottom: 18 }}>
-        <CartesianGrid stroke={colors.grid} />
+        <CartesianGrid {...c.grid} />
         <XAxis type="number" dataKey="x" {...axis} tickFormatter={(v) => pct(v, 1)} domain={["auto", "auto"]}
-          label={{ value: t.ov.xAxis, position: "insideBottom", offset: -10, fill: colors.text, fontSize: 12 }} />
+          label={{ value: t.ov.xAxis, position: "insideBottom", offset: -10, fill: c.text, fontSize: 12 }} />
         <YAxis type="number" dataKey="y" {...axis} tickFormatter={(v) => pct(v, 1)} domain={["auto", "auto"]} width={56}
-          label={{ value: t.ov.yAxis, angle: -90, position: "insideLeft", fill: colors.text, fontSize: 12, dy: 60 }} />
+          label={{ value: t.ov.yAxis, angle: -90, position: "insideLeft", fill: c.text, fontSize: 12, dy: 60 }} />
         <ZAxis range={[60, 60]} />
-        <Tooltip {...tipStyle} cursor={false}
-          formatter={(v: number, k: string) => [pct(v, 2), k === "x" ? t.ov.xAxis : t.ov.yAxis]}
-          labelFormatter={() => ""} />
+        <Tooltip cursor={false} content={<PillTip valueFormat={(v) => pct(v, 2)}
+          nameFormat={(k) => (k === "x" ? t.ov.xAxis : t.ov.yAxis)} colourOf={() => "#0e1a33"} />} />
         <Scatter data={pts} shape={Dot} {...ANIM} />
       </ScatterChart>
-    </ResponsiveContainer>
+    </ResponsiveContainer></div>
   );
 }
 

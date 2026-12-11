@@ -1,6 +1,7 @@
 // Strategy B1 (RULE_CARD.md): today's recommended split between ENPF/NBK and private managers, and how the same
 // rule did on past months. Every number comes from /api/strategy (pfe.core.strategy); nothing is computed here.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChartPanel, GlowDefs, PillTip, useChart } from "../components/chart";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Strategy as S } from "../api";
 import { Advanced, Card, ErrorBox, Fade, Loading, PageHeader, ResultHero, StepTitle, Table } from "../components/ui";
@@ -8,7 +9,6 @@ import { Logo, useEntities } from "../entities";
 import { kzt, kztAxis, month, monthShort, num, pct } from "../format";
 import { useNames, useT } from "../i18n";
 import { useAsync, useChoices, useDebounced } from "../state";
-import { useTheme } from "../theme";
 import Advisor from "./Advisor";
 import Personal from "./Personal";
 
@@ -24,18 +24,6 @@ const BASIS = [
   ["Do Pension Funds Beat Inflation? (Annals of Operations Research, 2025)", "https://doi.org/10.1007/s10479-025-07012-w"],
 ] as const;
 
-function usePortfolioStyle() {
-  const { colors } = useTheme();
-  const { colour, scenario } = useEntities();
-  const { meta } = useChoices();
-  return (k: string) => ({
-    strategy: { stroke: scenario, width: 3, dash: undefined },
-    benchmark: { stroke: colour(meta.benchmark.key), width: 2.6, dash: "6 4" },
-    equal: { stroke: colors.rule, width: 1.6, dash: undefined },
-    gmv: { stroke: colors.classes[2], width: 1.6, dash: "2 3" },
-  } as Record<string, { stroke: string; width: number; dash?: string }>)[k];
-}
-
 function Split({ d }: { d: S["today"] }) {
   const t = useT();
   const labels = useNames();
@@ -49,7 +37,7 @@ function Split({ d }: { d: S["today"] }) {
         {held.map((k) => <span key={k} style={{ width: `${d.weights_pct[k]}%`, background: colour(k) }} />)}
       </div>
       <Table head={t.st.splitHead} align={["l", "r", "r", "r"]}
-        rows={d.funds.map((k) => [
+        rows={d.funds.filter((k) => d.weights[k] > 0).map((k) => [
           <span key="n" className="flex items-center gap-2">{byKey[k] && <Logo e={byKey[k]} size={22} dim={!d.weights[k]} />}{labels[k]}</span>,
           <span key="w" className={d.weights[k] ? "font-semibold text-ink" : ""}>{d.weights_pct[k]}%</span>,
           kzt(d.kzt[k]),
@@ -62,44 +50,43 @@ function Split({ d }: { d: S["today"] }) {
   );
 }
 
-function PastChart({ d }: { d: S["backtest"] }) {
-  const { colors } = useTheme();
+function PastChart({ d, title, note }: { d: S["backtest"]; title: string; note?: ReactNode }) {
   const t = useT();
-  const style = usePortfolioStyle();
+  const c = useChart();
+  const { meta } = useChoices();
   const b = t.common.bench;
   const rows = useMemo(() => {
     const by: Record<string, Record<string, number | string>> = {};
     for (const k of ORDER) for (const p of d.portfolios[k].path) (by[p.month] ??= { month: p.month })[k] = p.value;
     return Object.values(by).sort((x, y) => String(x.month).localeCompare(String(y.month)));
   }, [d]);
-  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 12 }, tickLine: false };
   const name = (k: string) => t.st.port[k](b);
+  // Lines on the dark panel: the rule glows, ENPF/NBK is dashed (register colours for a dark background)
+  const style: Record<string, { stroke: string; width: number; dash?: string; glow?: boolean }> = {
+    strategy: { stroke: c.scenario, width: 3.2, glow: true },
+    benchmark: { stroke: c.colour(meta.benchmark.key), width: 2.6, dash: "7 5" },
+    equal: { stroke: c.palette.rule, width: 1.8 },
+    gmv: { stroke: c.palette.classes[2], width: 1.8, dash: "2 4" },
+  };
   return (
-    <figure className="m-0 min-w-0">
+    <ChartPanel title={title} note={note}
+      legend={ORDER.map((k) => ({ label: name(k), colour: style[k].stroke, dashed: !!style[k].dash, width: style[k].width }))}>
       <ResponsiveContainer width="100%" height={300}>
-        <LineChart data={rows} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke={colors.grid} />
-          <XAxis dataKey="month" {...axis} tickFormatter={monthShort} minTickGap={40} />
-          <YAxis {...axis} tickFormatter={(v) => kztAxis(v)} width={64} domain={["auto", "auto"]} />
-          <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 13 }}
-            labelFormatter={(m) => month(String(m))} formatter={(v: number, k: string) => [kzt(v), name(k)]} itemSorter={(i) => -(i.value as number)} />
+        <LineChart data={rows} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
+          <GlowDefs />
+          <CartesianGrid {...c.grid} />
+          <XAxis dataKey="month" {...c.axis} tickFormatter={monthShort} minTickGap={40} />
+          <YAxis {...c.axis} tickFormatter={(v) => kztAxis(v)} width={64} domain={["auto", "auto"]} />
+          <Tooltip cursor={c.cursor} content={<PillTip labelFormat={month} valueFormat={(v) => kzt(v)} nameFormat={name}
+            colourOf={(k) => style[k]?.stroke} />} />
           {ORDER.map((k) => {
-            const s = style(k);
-            return <Line key={k} dataKey={k} stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dash} dot={false} isAnimationActive={false} />;
+            const s = style[k];
+            return <Line key={k} type="monotone" dataKey={k} stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dash}
+              filter={s.glow ? "url(#glow)" : undefined} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} isAnimationActive={false} />;
           })}
         </LineChart>
       </ResponsiveContainer>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">
-        {ORDER.map((k) => {
-          const s = style(k);
-          return (
-            <span key={k} className="flex items-center gap-2">
-              <svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dash} /></svg>
-              {name(k)}
-            </span>);
-        })}
-      </div>
-    </figure>
+    </ChartPanel>
   );
 }
 
@@ -114,31 +101,24 @@ function Check({ ok, children }: { ok: boolean; children: string }) {
 export const SUBS = ["mine", "compare", "b1"] as const;
 export type Sub = typeof SUBS[number];
 
-/** The Strategy menu item (DECISIONS #60): one page, three sub-sections that share the client profile.
- * "mine" = Personalized Strategy (default), "compare" = the Advisor calculator with the five objectives,
- * "b1" = the research rule B1 and its backtest. A sub-section stays mounted once opened, so its answers survive
- * switching back and forth. URLs: #/strategy, #/strategy/compare, #/strategy/b1. */
+/** The strategy pages (DECISIONS #60, #65): "My strategy" (#/strategy, the quiz and result of the Personalized
+ * Strategy), "Choose yourself" (#/strategy/compare, the Advisor calculator with the five objectives) — both in the
+ * menu — and "Rule B1" (#/strategy/b1, research rule and backtest; footer link). A section stays mounted once
+ * opened, so the quiz answers and the calculator settings survive switching between the two menu items. */
 export default function Strategy({ sub }: { sub: string }) {
   const { meta } = useChoices();
   const t = useT();
   const active: Sub = (SUBS as readonly string[]).includes(sub) ? sub as Sub : "mine";
   const [seen, setSeen] = useState<Set<Sub>>(() => new Set([active]));
   useEffect(() => { setSeen((s) => (s.has(active) ? s : new Set([...s, active]))); }, [active]);
-  const lead = { mine: t.ps.lead, compare: t.adv.lead, b1: t.st.lead(t.common.bench) }[active];
   return (
     <>
-      <PageHeader eyebrow={t.st.eyebrow(month(meta.as_of))} title={t.st.title} lead={lead} />
-      <nav aria-label={t.ps.tabsAria} className="no-scrollbar -mt-2 flex gap-1 overflow-x-auto border-b border-line">
-        {SUBS.map((s) => (
-          <a key={s} href={s === "mine" ? "#/strategy" : `#/strategy/${s}`} aria-current={s === active ? "page" : undefined}
-            className={`-mb-px flex min-h-11 items-center border-b-2 px-4 text-[15px] whitespace-nowrap no-underline transition-colors
-              ${s === active ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:border-line hover:text-ink"}`}>
-            {t.ps.tabs[s]}
-          </a>))}
-      </nav>
       {SUBS.filter((s) => seen.has(s)).map((s) => (
         <div key={s} hidden={s !== active} className="flex flex-col gap-8">
-          {s === "mine" ? <Personal /> : s === "compare" ? <Advisor /> : <B1 />}
+          {s === "mine" ? <Personal /> : s === "compare" ? <Advisor /> : <>
+            <PageHeader eyebrow={t.st.eyebrow(month(meta.as_of))} title={t.ds.footerLinks.b1} lead={t.st.lead(t.common.bench)} />
+            <B1 />
+          </>}
         </div>))}
     </>
   );
@@ -187,11 +167,8 @@ function B1() {
                       `±${pct(p.vol, 1)}`, pct(p.real_cagr, 1, true), pct(p.mdd, 1), kzt(p.final_kzt)];
                   })} />
               </Card>
-              <Card className="flex flex-col gap-4">
-                <h3 className="text-[17px] font-medium text-ink">{t.st.chartTitle(kzt(choices.amount))}</h3>
-                <PastChart d={past} />
-                {past.test_locked && <p className="text-sm text-steel">{t.st.testLocked}</p>}
-              </Card>
+              <PastChart d={past} title={t.st.chartTitle(kzt(choices.amount))}
+                note={past.test_locked ? t.st.testLocked : undefined} />
             </section>
 
             <Advanced summary={t.st.adv}>

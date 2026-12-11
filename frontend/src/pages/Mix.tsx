@@ -8,7 +8,7 @@ import { StatusBadge, StatusReason, Unverified, WindowLine, useEligibility, useE
 import { kzt, kztAxis, month, monthShort, num, pct, pp, share } from "../format";
 import { useNames, useT } from "../i18n";
 import { useChoices, useSelection } from "../state";
-import { useTheme } from "../theme";
+import { GlowDefs, PillTip, useChart } from "../components/chart";
 import { Controls } from "./Overview";
 
 function mixLabel(d: M, labels: Record<string, string>, benchmark: string) {
@@ -63,7 +63,6 @@ function SplitBar({ w }: { w: Record<string, number> }) {
 }
 
 function MixChart({ d }: { d: M }) {
-  const { colors } = useTheme();
   const { style, scenario } = useEntities();
   const { meta } = useChoices();
   const labels = useNames();
@@ -76,26 +75,29 @@ function MixChart({ d }: { d: M }) {
     return Object.values(by).sort((a, b) => String(a.month).localeCompare(String(b.month)));
   }, [d]);
   const names: Record<string, string> = { ...labels, __mix: t.mix.mixLine };
-  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 12 }, tickLine: false };
+  const c = useChart();
+  const axis = c.axis;
   const wide = typeof window !== "undefined" && innerWidth >= 640;
   return (
     <>
-      <ResponsiveContainer width="100%" height={320}>
+      <div className="rounded-[18px] bg-[#101d36] p-3 sm:p-4 dark:bg-[#0a1624]"><ResponsiveContainer width="100%" height={320}>
         <LineChart data={rows} margin={{ top: 8, right: 12, left: 8, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke={colors.grid} />
+          <GlowDefs id="glow-mix" />
+          <CartesianGrid {...c.grid} />
           <XAxis dataKey="month" {...axis} tickFormatter={monthShort} minTickGap={40} />
           <YAxis {...axis} tickFormatter={(v) => kztAxis(v)} width={wide ? 64 : 52} domain={["auto", "auto"]} />
-          <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 }}
-            labelFormatter={(m) => month(String(m))} formatter={(v: number, k: string) => [kzt(v), names[k]]} itemSorter={(i) => -(i.value as number)} />
+          <Tooltip cursor={c.cursor} itemSorter={(i) => -(i.value as number)} content={<PillTip labelFormat={month}
+            valueFormat={(v) => kzt(v)} nameFormat={(k) => names[k]} colourOf={(k) => (k === "__mix" ? c.scenario : c.colour(k))} />} />
           {parts.map((k) => {
             const s = style(k);
             const bench = k === meta.benchmark.key;
-            return <Line key={k} dataKey={k} stroke={s.stroke} strokeWidth={bench ? s.width : 1.3} strokeOpacity={bench ? 1 : 0.7}
+            return <Line key={k} type="monotone" dataKey={k} stroke={c.colour(k)} strokeWidth={bench ? s.width : 1.3} strokeOpacity={bench ? 1 : 0.7}
               dot={false} isAnimationActive={false} />;
           })}
-          <Line dataKey="__mix" stroke={scenario} strokeWidth={meta.registry.scenario_line_width} strokeDasharray="7 4" dot={false} isAnimationActive={false} />
+          <Line type="monotone" dataKey="__mix" stroke={c.scenario} strokeWidth={meta.registry.scenario_line_width} strokeDasharray="7 4"
+            filter="url(#glow-mix)" dot={false} isAnimationActive={false} />
         </LineChart>
-      </ResponsiveContainer>
+      </ResponsiveContainer></div>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">
         <span className="flex items-center gap-2"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={scenario} strokeWidth={3} strokeDasharray="7 4" /></svg>{t.mix.mixLine}</span>
         {parts.map((k) => (

@@ -78,3 +78,15 @@ export const day = (iso: string | null | undefined) => {
 /** A share typed in percent (40, 33.33) -> "40%", "33,3%". */
 export const share = (v: number | null | undefined) =>
   v == null ? "—" : `${trim(v, 1)}%`;
+
+/** Plain caption of an annual volatility (DESIGN_SPEC §6, DECISIONS #65): a display label, not a rule.
+ * < 3% "slightly", 3–3.5% "moderately", > 3.5% "more noticeably". */
+export const swingLevel = (vol: number | null | undefined) =>
+  vol == null ? null : vol < 0.03 ? "low" : vol <= 0.035 ? "mid" : "high";
+
+/** Word for the risk share s ∈ [0, 1] on the "calmest — highest return" scale (display only). */
+export const riskLevel = (s: number | null | undefined) =>
+  s == null ? null : s < 1 / 3 ? "low" : s < 2 / 3 ? "mid" : "high";
+
+/** A portfolio weight as a percent with at most 2 decimals and no trailing zeros: 0.4 -> "40%", 0.2625 -> "26,25%". */
+export const wpct = (w: number | null | undefined) => (w == null ? "—" : `${trim(w * 100, 2)}%`);

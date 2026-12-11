@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Pension Fund Evaluator — главная</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0E1A33;background:#fff}
+a{color:#0E1A33}a:hover{color:#2B3A63}
+.tip{position:relative;display:inline-flex;vertical-align:middle}
+.q{width:22px;height:22px;border-radius:50%;border:1px solid #C3CAD6;background:#fff;color:#3D4A5F;font:600 12px Inter,sans-serif;cursor:help;padding:0}
+.box{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:270px;background:#0E1A33;color:#fff;font:400 13px/1.5 Inter,sans-serif;padding:12px 14px;border-radius:12px;visibility:hidden;opacity:0;transition:opacity .15s;z-index:30;text-align:left}
+.tip:hover .box,.tip:focus-within .box{visibility:visible;opacity:1}
+.nav a{text-decoration:none;color:#3D4A5F;font-weight:500}.nav a:hover{color:#0E1A33}
+.cta:hover{background:#8FDB5E!important}
+</style>
+</helmet>
+<div style="min-height: 1980px; background: #FFFFFF">
+  <header style="border-bottom: 1px solid #E6EAF0">
+    <div style="max-width: 1240px; margin: 0 auto; padding: 18px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 18px">
+        <span style="width: 32px; height: 32px; border-radius: 9px; background: #0E1A33; display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9FE870" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/></svg></span>
+        Pension Fund Evaluator
+      </a>
+      <nav class="nav" aria-label="Основное меню" style="display: flex; flex-wrap: wrap; gap: 26px; font-size: 15px; flex: 1 1 auto">
+        <a href="Quiz.dc.html">Моя стратегия</a>
+        <a href="Advisor.dc.html">Выбрать самому</a>
+        <a href="#">Сравнение</a>
+        <a href="#">Риск</a>
+        <a href="#">Фонды</a>
+      </nav>
+      <div style="display: flex; gap: 4px; font-size: 13px; font-weight: 600; border: 1px solid #E6EAF0; border-radius: 10px; padding: 3px">
+        <button style="border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; color: #3D4A5F; font: inherit">EN</button>
+        <button style="border: 0; background: #0E1A33; padding: 6px 10px; border-radius: 7px; color: #fff; font: inherit">RU</button>
+        <button style="border: 0; background: transparent; padding: 6px 10px; border-radius: 7px; color: #3D4A5F; font: inherit">KZ</button>
+      </div>
+    </div>
+  </header>
+
+  <section style="max-width: 1240px; margin: 0 auto; padding: 72px 32px 80px; display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+    <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: #3D4A5F">
+        <span style="display: inline-flex; align-items: center; gap: 8px; background: #F1F4F8; padding: 7px 12px; border-radius: 999px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #2E9E4F"></span>Данные ЕНПФ за последние 24 месяца</span>
+        <span style="display: inline-flex; align-items: center; gap: 8px; background: #F1F4F8; padding: 7px 12px; border-radius: 999px">5 управляющих + Нацбанк</span>
+      </div>
+      <h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-weight: 900; font-size: clamp(52px, 7vw, 96px); line-height: 0.92; letter-spacing: -0.02em; text-transform: uppercase">Пенсия, которая работает на вас</h1>
+      <p style="margin: 0; font-size: 19px; line-height: 1.55; color: #3D4A5F; max-width: 540px">Ответьте на несколько простых вопросов — и мы покажем, как можно распределить ваши пенсионные накопления между Нацбанком и частными управляющими. Без формул и терминов.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px">
+        <a class="cta" href="Quiz.dc.html" style="background: #9FE870; color: #163300; text-decoration: none; font-weight: 700; font-size: 17px; padding: 16px 28px; border-radius: 999px">Подобрать мою стратегию</a>
+        <a href="Advisor.dc.html" style="border: 1.5px solid #0E1A33; color: #0E1A33; text-decoration: none; font-weight: 600; font-size: 17px; padding: 15px 26px; border-radius: 999px">Выбрать самому</a>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 22px; font-size: 14px; color: #3D4A5F">
+        <span style="display: inline-flex; gap: 7px; align-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Без регистрации</span>
+        <span style="display: inline-flex; gap: 7px; align-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Ваши данные не сохраняются</span>
+        <span style="display: inline-flex; gap: 7px; align-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2E7D32" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Около 2 минут</span>
+      </div>
+    </div>
+
+    <div style="flex: 1 1 420px; min-width: 0; max-width: 480px; background: #fff; border: 1px solid #E6EAF0; border-radius: 24px; box-shadow: 0 24px 60px rgba(14,26,51,0.10); padding: 28px; display: flex; flex-direction: column; gap: 18px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-weight: 700; font-size: 17px">Быстрая оценка</span>
+        <span style="font-size: 12px; color: #3D4A5F; background: #F1F4F8; padding: 5px 10px; border-radius: 999px">на сен 2026</span>
+      </div>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3D4A5F">Ваш возраст
+        <input value="40" style="font: 700 28px Inter, sans-serif; color: #0E1A33; border: 1px solid #DDE2EA; border-radius: 14px; padding: 12px 16px">
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3D4A5F">
+        <span style="display: flex; gap: 6px; align-items: center">Уже накоплено на пенсию
+          <span class="tip"><button class="q" aria-label="Что сюда вписать?">?</button><span class="box" role="tooltip">Сумма на вашем пенсионном счёте в ЕНПФ от обязательных взносов. Её видно в приложении ЕНПФ, eGov или Kaspi.</span></span>
+        </span>
+        <input value="3 000 000 ₸" style="font: 700 28px Inter, sans-serif; color: #0E1A33; border: 1px solid #DDE2EA; border-radius: 14px; padding: 12px 16px">
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #3D4A5F">
+        <span style="display: flex; gap: 6px; align-items: center">Отчисляете в месяц (ОПВ)
+          <span class="tip"><button class="q" aria-label="Что такое ОПВ?">?</button><span class="box" role="tooltip">ОПВ — обязательный пенсионный взнос: 10% от зарплаты, который работодатель каждый месяц переводит на ваш счёт.</span></span>
+        </span>
+        <input value="60 000 ₸" style="font: 700 28px Inter, sans-serif; color: #0E1A33; border: 1px solid #DDE2EA; border-radius: 14px; padding: 12px 16px">
+      </label>
+      <div style="background: #EEF9E5; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; font-size: 15px"><span style="color: #2F4A1A">До пенсии</span><b>21 год</b></div>
+        <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px"><span style="color: #2F4A1A">Ваша пенсия ещё впереди</span><b>72%</b></div>
+        <div style="height: 8px; border-radius: 99px; background: #fff; overflow: hidden; display: flex"><span style="width: 72%; background: #2E9E4F"></span></div>
+        <span style="font-size: 12px; color: #2F4A1A">72% будущей суммы — это взносы, которые вы ещё сделаете. Поэтому у вас есть время переждать спады.</span>
+      </div>
+      <a class="cta" href="Quiz.dc.html" style="background: #9FE870; color: #163300; text-decoration: none; font-weight: 700; font-size: 16px; padding: 15px; border-radius: 999px; text-align: center">Показать мою стратегию →</a>
+    </div>
+  </section>
+
+  <section style="background: #F6F8FB; padding: 72px 32px">
+    <div style="max-width: 1176px; margin: 0 auto; display: flex; flex-direction: column; gap: 32px">
+      <h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-weight: 800; font-size: 40px; letter-spacing: -0.01em">Как это работает</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px">
+        <div style="background: #fff; border-radius: 20px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+          <span style="width: 40px; height: 40px; border-radius: 50%; background: #0E1A33; color: #9FE870; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">1</span>
+          <h3 style="margin: 0; font-size: 20px">Расскажите о себе</h3>
+          <p style="margin: 0; color: #3D4A5F; line-height: 1.55">Возраст, сколько накоплено и сколько вы отчисляете в месяц.</p>
+        </div>
+        <div style="background: #fff; border-radius: 20px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+          <span style="width: 40px; height: 40px; border-radius: 50%; background: #0E1A33; color: #9FE870; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">2</span>
+          <h3 style="margin: 0; font-size: 20px">Ответьте на 3 вопроса</h3>
+          <p style="margin: 0; color: #3D4A5F; line-height: 1.55">Как вы относитесь к временным потерям и чего хотите от пенсионных денег.</p>
+        </div>
+        <div style="background: #fff; border-radius: 20px; padding: 26px; display: flex; flex-direction: column; gap: 10px">
+          <span style="width: 40px; height: 40px; border-radius: 50%; background: #0E1A33; color: #9FE870; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">3</span>
+          <h3 style="margin: 0; font-size: 20px">Получите вариант</h3>
+          <p style="margin: 0; color: #3D4A5F; line-height: 1.55">Сколько оставить в Нацбанке и сколько передать управляющим — с объяснением почему.</p>
+        </div>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px">
+        <a href="Quiz.dc.html" style="text-decoration: none; background: #0E1A33; color: #fff; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 13px; color: #9FE870; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em">Для большинства</span>
+          <span style="font-size: 24px; font-weight: 700">Моя стратегия →</span>
+          <span style="color: #C9D2E3; line-height: 1.55">Сайт сам подберёт распределение под ваш возраст, накопления и отношение к риску.</span>
+        </a>
+        <a href="Advisor.dc.html" style="text-decoration: none; background: #fff; color: #0E1A33; border: 1px solid #E1E6EE; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 13px; color: #3D4A5F; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em">Если хотите решать сами</span>
+          <span style="font-size: 24px; font-weight: 700">Выбрать самому →</span>
+          <span style="color: #3D4A5F; line-height: 1.55">Выберите подход и долю Нацбанка сами и сравните с персональным вариантом.</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section style="max-width: 1240px; margin: 0 auto; padding: 72px 32px 24px; display: flex; flex-direction: column; gap: 28px">
+    <h2 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-weight: 800; font-size: 40px; letter-spacing: -0.01em">Простыми словами</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px">
+      <div style="border: 1px solid #E6EAF0; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><b style="font-size: 18px">ОПВ</b><span style="color: #3D4A5F; line-height: 1.55">10% вашей зарплаты, которые каждый месяц уходят на пенсионный счёт.</span></div>
+      <div style="border: 1px solid #E6EAF0; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><b style="font-size: 18px">ЕНПФ</b><span style="color: #3D4A5F; line-height: 1.55">Фонд, где лежат пенсионные деньги всех. Счёт ваш при любом выборе.</span></div>
+      <div style="border: 1px solid #E6EAF0; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><b style="font-size: 18px">Нацбанк</b><span style="color: #3D4A5F; line-height: 1.55">По умолчанию управляет вашими деньгами. Спокойно, но доход скромнее.</span></div>
+      <div style="border: 1px solid #E6EAF0; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 8px"><b style="font-size: 18px">Управляющий</b><span style="color: #3D4A5F; line-height: 1.55">Частная компания с лицензией. Может заработать больше, но сумма сильнее колеблется.</span></div>
+    </div>
+  </section>
+
+  <section style="max-width: 1176px; margin: 0 auto; padding: 40px 32px 56px">
+    <div style="border: 1px solid #F0D9A8; background: #FFF8EA; border-radius: 18px; padding: 20px 24px; display: flex; gap: 14px; align-items: flex-start">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8A5A00" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg>
+      <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #5C3F00">Сайт показывает <b>возможный вариант</b> по нашей методологии и прошлым данным, а не прогноз и не инвестиционный совет. Часть коэффициентов модели — допущения. Решение о переводе принимаете вы, и сайт за него не отвечает. Сайт не переводит деньги.</p>
+    </div>
+    <p style="margin: 24px 0 0; font-size: 13px; color: #5A6578">Pension Fund Evaluator · учебный проект KBTU · Rule Lab</p>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1980}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
