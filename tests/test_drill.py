@@ -135,3 +135,18 @@ def test_main_evidence_is_unchanged_by_the_drill_parameters():
                                                ("train+validation", ("2021-01", "2022-12"))],
                                    trial_samples=("train", "validation"))
     assert a["blocks"]["E4"] == b["blocks"]["E4"] and a["trials"] == b["trials"]
+
+
+def test_a_short_file_is_refused_for_being_short(tmp_path):
+    """The run names the real reason (too few months), not a missing input it looked for afterwards."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("run_drill", Path(__file__).resolve().parents[1] / "scripts" / "run_drill.py")
+    rd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rd)
+    idx = pd.period_range("2025-01", periods=21, freq="M")
+    series = pd.DataFrame({"X": 0.01}, index=idx)
+    args = rd.parse_args(["x.csv"])
+    with pytest.raises(drill.DrillDataMissing, match="21 monthly returns") as e:
+        rd.choose_inputs(args, series, None)
+    assert e.value.series == "returns"

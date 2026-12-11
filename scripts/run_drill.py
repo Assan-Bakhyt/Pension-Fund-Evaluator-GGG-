@@ -82,6 +82,10 @@ def choose_inputs(args, series: pd.DataFrame, snap) -> dict:
     """Resolve benchmark, inflation and risk-free rate from the flags (documented, printed, saved)."""
     need = config.STRATEGY["lookback"] + config.DRILL["min_evaluated"]
     idx = series.index[series.notna().any(axis=1)]
+    if len(idx) < need:                           # say the real reason before looking for inflation or a benchmark
+        raise drill.DrillDataMissing("returns", f"{len(idx)} monthly returns in the file ({idx.min()} – {idx.max()}): "
+                                                f"the frozen rule needs {config.STRATEGY['lookback']} for the warm-up "
+                                                f"and at least {config.DRILL['min_evaluated']} to evaluate ({need})", idx)
     full = pd.period_range(min(idx.min(), snap["nbk"].index.min()) if snap else idx.min(), idx.max(), freq="M")
     notes = []
 

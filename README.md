@@ -34,7 +34,7 @@ python scripts/make_evidence.py         # then regenerate evidence/ and commit b
 ```
 pytest -v
 ```
-GA1 known-answer tests (`test_core.py`, synthetic data, Excel recomputation in `annex/`), GA2 canary (`test_canary.py`), costs and drawdown (`test_costs_drawdown.py`), risk/forecast/base-rate known answers (`test_risk_forecast.py`), data snapshot and refresh (`test_data_snapshot.py`), API incl. "no deposit comparison" and "Rule Lab = evidence file" (`test_api.py`). The hand-computed toy test (`test_toy_backtest.py`) is written by the team (RED) and is skipped until then.
+GA1 known-answer tests (`test_core.py`, synthetic data, Excel recomputation in `annex/`), GA2 canary (`test_canary.py`), costs and drawdown (`test_costs_drawdown.py`), risk/forecast/base-rate known answers (`test_risk_forecast.py`), data snapshot and refresh (`test_data_snapshot.py`), API incl. "no deposit comparison" and "Rule Lab = evidence file" (`test_api.py`). Hand-computed toy test (`test_toy_backtest.py`, steps in `docs/TOY_EXAMPLE.md`); why the canary tests catch look-ahead: `docs/CANARY.md`.
 
 ## Rebuilding the frontend (developers only)
 
@@ -80,7 +80,8 @@ python scripts/run_drill.py path/to/new.csv --with-tests   # frozen rule B1 on a
 python scripts/run_drill.py new.csv --benchmark cash --rf-annual 4 --inflation-annual 3   # documented settings only
 python scripts/forward_ledger.py            # dry run: today's B1 signal and position; --append writes forward_ledger.csv
 python scripts/bootstrap_sensitivity.py     # annex/bootstrap_sensitivity.csv: M² intervals for blocks 1/3/6/12
-python scripts/dossier_numbers.py [--write]  # docs/dossier/DOSSIER.md: check / refill every number from evidence/
+python scripts/dossier_numbers.py [--write]  # DOSSIER.md and RESULT_CARD.md: check / refill every number from evidence/
+python scripts/export_dossier.py             # docs/dossier/DOSSIER.pdf (Chrome/Edge headless; refuses stale numbers)
 ```
 The drill writes `evidence/drill/<file>/` (settings, data problems with line numbers, evidence table E1–E8, chart on the same window, result-card template whose verdict words the team fills) and appends its configurations to `trials_drill.csv` (`--no-trials` for rehearsals). Input contract: DATA.md §10; method: docs/METHODS.md §D; decisions #49–#54.
 

@@ -133,8 +133,17 @@ def blocks() -> dict:
         f"zero inside: {e2['zero_inside']}."
         + (f" Test window alone: volatility {pct(test['vol'])} against {pct(test['vol_benchmark'])}, Sharpe difference "
            f"{num(test['sharpe_diff'])}." if test else "")])
+    out["d1-table"] = "\n".join([
+        f"Same months for both: {w['start']} – {w['end']}.", "",
+        "| What it measures (plain words) | Rule B1 | Stay 100% in ENPF/NBK |", "|---|---|---|",
+        f"| How much the savings swing up and down in a typical year (volatility) | {pct(e1['rule']['vol'])} | {pct(e1['benchmark']['vol'])} |",
+        f"| Growth a year after inflation (real CAGR) | {pct(e1['rule']['real_cagr'])} | {pct(e1['benchmark']['real_cagr'])} |",
+        f"| Worst fall from a previous high (max drawdown) | {pct(e1['rule']['mdd'])} | {pct(e1['benchmark']['mdd'])} |",
+        f"| Extra growth a year after transfer costs of {pct(cost['c'], 1)} | {pct(cost['advantage_cagr'])} | — |",
+        f"| Could the difference be luck? (90% interval of the Sharpe difference contains 0) | "
+        f"{'yes' if e2['zero_inside'] else 'no'} | — |"])
     ledger = rows_csv(config.FORWARD_LEDGER_PATH)
-    out["ledger"] = (f"forward_ledger.csv: {len(ledger)} rows, last data through {ledger[-1]['data_through']} "
+    out["ledger"] = (f"forward_ledger.csv: {len(ledger)} row{'' if len(ledger) == 1 else 's'}, last data through {ledger[-1]['data_through']} "
                      f"(signal {ledger[-1]['signal']})." if ledger else "forward_ledger.csv: not started yet.")
     return out
 
