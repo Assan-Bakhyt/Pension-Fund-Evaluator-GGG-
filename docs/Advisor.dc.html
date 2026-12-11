@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Выбрать самому — Strategy Advisor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0E1A33;background:#F6F8FB}
+a{color:#0E1A33}a:hover{color:#2B3A63}
+.tip{position:relative;display:inline-flex;vertical-align:middle}
+.q{width:22px;height:22px;border-radius:50%;border:1px solid #C3CAD6;background:#fff;color:#3D4A5F;font:600 12px Inter,sans-serif;cursor:help;padding:0}
+.box{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:270px;background:#0E1A33;color:#fff;font:400 13px/1.5 Inter,sans-serif;padding:12px 14px;border-radius:12px;visibility:hidden;opacity:0;transition:opacity .15s;z-index:30;text-align:left}
+.tip:hover .box,.tip:focus-within .box{visibility:visible;opacity:1}
+.nav a{text-decoration:none;color:#3D4A5F;font-weight:500}.nav a:hover{color:#0E1A33}
+.card{cursor:pointer;transition:border-color .15s}.card:hover{border-color:#0E1A33!important}
+</style>
+</helmet>
+<div style="min-height: 1900px">
+  <header style="background: #fff; border-bottom: 1px solid #E6EAF0">
+    <div style="max-width: 1240px; margin: 0 auto; padding: 18px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; font-size: 18px">
+        <span style="width: 32px; height: 32px; border-radius: 9px; background: #0E1A33; display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9FE870" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/></svg></span>
+        Pension Fund Evaluator
+      </a>
+      <nav class="nav" aria-label="Основное меню" style="display: flex; flex-wrap: wrap; gap: 26px; font-size: 15px; flex: 1 1 auto">
+        <a href="Quiz.dc.html">Моя стратегия</a>
+        <a href="Advisor.dc.html" style="color: #0E1A33; font-weight: 700; box-shadow: inset 0 -2px 0 #0E1A33; padding-bottom: 4px">Выбрать самому</a>
+        <a href="#">Сравнение</a>
+        <a href="#">Риск</a>
+        <a href="#">Фонды</a>
+      </nav>
+    </div>
+  </header>
+
+  <main style="max-width: 1120px; margin: 0 auto; padding: 40px 32px 72px; display: flex; flex-direction: column; gap: 24px">
+    <a href="Personal.dc.html" style="font-weight: 600; text-decoration: none; font-size: 14px">← Вернуться к моей стратегии</a>
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <h1 style="margin: 0; font-family: 'Inter Tight', Inter, sans-serif; font-weight: 900; font-size: 52px; line-height: 1; letter-spacing: -0.02em">Выберите стратегию сами</h1>
+      <p style="margin: 0; font-size: 18px; color: #3D4A5F; max-width: 640px; line-height: 1.5">Выберите подход и сколько оставить в Нацбанке. Мы распределим остальное и сравним с вашей персональной рекомендацией.</p>
+    </div>
+
+    <div style="background: #fff; border: 1px solid #E6EAF0; border-radius: 18px; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+      <span style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: #3D4A5F"><b style="color: #0E1A33">Ваш профиль:</b> 40 лет · накоплено 3 000 000 ₸ · ОПВ 60 000 ₸ в месяц</span>
+      <a href="Quiz.dc.html" style="border: 1.5px solid #0E1A33; background: #fff; color: #0E1A33; font: 600 14px Inter, sans-serif; padding: 10px 18px; border-radius: 999px; text-decoration: none">Редактировать профиль</a>
+    </div>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 20px">1. Подход</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(196px, 1fr)); gap: 12px">
+        <sc-for list="{{strategies}}" as="s" hint-placeholder-count="5">
+          <button class="card" onClick="{{s.pick}}" aria-pressed="{{s.pressed}}" style="{{s.cardStyle}}">
+            <span style="display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%">
+              <b style="font-size: 16px">{{s.name}}</b>
+              <sc-if value="{{s.isDefault}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; background: #EEF9E5; color: #2F4A1A; padding: 3px 7px; border-radius: 6px">по умолчанию</span></sc-if>
+            </span>
+            <span style="font-size: 14px; line-height: 1.45; opacity: 0.85">{{s.desc}}</span>
+            <span style="font-size: 12px; opacity: 0.7">{{s.tech}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 14px">
+      <h2 style="margin: 0; font-size: 20px; display: flex; gap: 8px; align-items: center">2. Доля Нацбанка <span class="tip"><button class="q" aria-label="Что такое доля Нацбанка?">?</button><span class="box" role="tooltip">Часть денег, которая останется в Нацбанке (ЕНПФ). Это самый привычный и спокойный вариант. Остальное получат частные управляющие.</span></span></h2>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button style="border: 1px solid #DDE2EA; background: #fff; color: #0E1A33; font: 600 15px Inter, sans-serif; padding: 12px 20px; border-radius: 999px">0%</button>
+        <button aria-pressed="true" style="border: 1px solid #0E1A33; background: #0E1A33; color: #fff; font: 600 15px Inter, sans-serif; padding: 12px 20px; border-radius: 999px">25%</button>
+        <button style="border: 1px solid #DDE2EA; background: #fff; color: #0E1A33; font: 600 15px Inter, sans-serif; padding: 12px 20px; border-radius: 999px">50%</button>
+        <button style="border: 1px solid #DDE2EA; background: #fff; color: #0E1A33; font: 600 15px Inter, sans-serif; padding: 12px 20px; border-radius: 999px">75%</button>
+        <button style="border: 1px solid #DDE2EA; background: #fff; color: #0E1A33; font: 600 15px Inter, sans-serif; padding: 12px 20px; border-radius: 999px">100%</button>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-wrap: wrap; gap: 16px">
+      <div style="flex: 999 1 520px; min-width: 0; background: #fff; border-radius: 24px; box-shadow: 0 20px 50px rgba(14,26,51,0.08); padding: 30px; display: flex; flex-direction: column; gap: 18px">
+        <span style="font-size: 13px; font-weight: 600; color: #3D4A5F; text-transform: uppercase; letter-spacing: 0.05em">Ваш выбор: {{cur.name}}</span>
+        <div style="display: flex; height: 40px; border-radius: 12px; overflow: hidden; font-size: 13px; font-weight: 700; color: #fff">
+          <sc-for list="{{cur.rows}}" as="r" hint-placeholder-count="3">
+            <span style="{{r.seg}}">{{r.pct}}</span>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{cur.rows}}" as="r" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #EEF1F5">
+              <span style="{{r.dot}}"></span>
+              <span style="flex: 1; font-weight: 600">{{r.name}}</span>
+              <span style="font-weight: 700; width: 64px; text-align: right">{{r.pct}}</span>
+              <span style="color: #3D4A5F; width: 120px; text-align: right">{{r.sum}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 12px">
+          <div style="flex: 1 1 180px; background: #F6F8FB; border-radius: 16px; padding: 16px"><div style="font-size: 13px; color: #3D4A5F">В среднем в год</div><div style="font-size: 28px; font-weight: 800">{{cur.ret}}</div></div>
+          <div style="flex: 1 1 180px; background: #F6F8FB; border-radius: 16px; padding: 16px"><div style="font-size: 13px; color: #3D4A5F">Насколько «скачет» сумма</div><div style="font-size: 28px; font-weight: 800">{{cur.vol}}</div></div>
+        </div>
+      </div>
+      <div style="flex: 1 1 300px; min-width: 0; background: #0E1A33; color: #fff; border-radius: 24px; padding: 30px; display: flex; flex-direction: column; gap: 14px">
+        <span style="font-size: 13px; font-weight: 600; color: #9FE870; text-transform: uppercase; letter-spacing: 0.05em">Ваша персональная рекомендация</span>
+        <span style="font-size: 20px; font-weight: 700">Centras 40% · Halyk 30% · BCC 30%</span>
+        <div style="display: flex; flex-direction: column; gap: 8px; color: #C9D2E3">
+          <span>В среднем в год: <b style="color: #fff">13,0%</b></span>
+          <span>Насколько «скачет»: <b style="color: #fff">Слабо (2,9%)</b></span>
+        </div>
+        <span style="font-size: 14px; color: #C9D2E3; line-height: 1.5">Рекомендация не меняется, когда вы пробуете другие варианты здесь.</span>
+        <a href="Personal.dc.html" style="margin-top: auto; background: #9FE870; color: #163300; text-decoration: none; font-weight: 700; padding: 13px 18px; border-radius: 999px; text-align: center">Открыть рекомендацию</a>
+      </div>
+    </section>
+
+    <section style="border: 1px solid #F0D9A8; background: #FFF8EA; border-radius: 18px; padding: 18px 22px; font-size: 14px; line-height: 1.6; color: #5C3F00">
+      <b>Это возможные варианты, а не прогноз.</b> Цифры — средние за последние 24 месяца. Часть коэффициентов модели — допущения. Решение принимаете вы, сайт за него не отвечает и не переводит деньги.
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 'variance' }; }
+  renderVals() {
+    const F = { nbk: ['Нацбанк (ЕНПФ)', '#34406B'], hf: ['Halyk Finance', '#B03A71'], ce: ['Centras Securities', '#0B8463'], bcc: ['BCC Invest', '#1A64B0'], al: ['Alatau City Invest', '#B5661A'] };
+    const S = [
+      { id: 'variance', name: 'Минимум колебаний', desc: 'Сумма меняется как можно спокойнее.', tech: 'Minimum Variance', w: { nbk: 25, ce: 18.75, bcc: 56.25 }, ret: '10,7%', vol: 'Слабо (3,0%)' },
+      { id: 'return', name: 'Максимальный доход', desc: 'Больше дохода в среднем, но сильнее скачки.', tech: 'Maximum Return', w: { nbk: 25, ce: 75 }, ret: '13,3%', vol: 'Умеренно (3,4%)' },
+      { id: 'parity', name: 'Риск поровну', desc: 'Каждый фонд приносит одинаковую долю риска.', tech: 'Risk Parity', w: { nbk: 25, hf: 18.75, ce: 18.75, bcc: 22.5, al: 15 }, ret: '10,7%', vol: 'Умеренно (3,3%)' },
+      { id: 'maximin', name: 'Защита от худшего', desc: 'Лучший результат в самый плохой месяц.', tech: 'Maximin', w: { nbk: 25, ce: 22.5, al: 52.5 }, ret: '10,8%', vol: 'Заметнее (3,8%)' },
+      { id: 'equal', name: 'Поровну', desc: 'Деньги делятся между фондами одинаково.', tech: 'Equal Weight', w: { nbk: 25, hf: 18.75, ce: 18.75, bcc: 18.75, al: 18.75 }, ret: '10,7%', vol: 'Умеренно (3,3%)' }
+    ];
+    const fmt = (n) => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ') + ' ₸';
+    const pc = (v) => String(v).replace('.', ',') + '%';
+    const sel = this.state.sel;
+    const strategies = S.map((s) => {
+      const on = s.id === sel;
+      return { ...s, isDefault: s.id === 'variance', pressed: on ? 'true' : 'false', pick: () => this.setState({ sel: s.id }),
+        cardStyle: 'text-align: left; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 18px; border-radius: 18px; font-family: Inter, sans-serif; border: 1.5px solid ' + (on ? '#0E1A33' : '#E1E6EE') + '; background: ' + (on ? '#0E1A33' : '#fff') + '; color: ' + (on ? '#fff' : '#0E1A33') };
+    });
+    const c = S.find((s) => s.id === sel);
+    const rows = Object.keys(c.w).filter((k) => c.w[k] > 0).map((k) => ({
+      name: F[k][0], pct: pc(c.w[k]), sum: fmt(3000000 * c.w[k] / 100),
+      seg: 'width: ' + c.w[k] + '%; background: ' + F[k][1] + '; display: flex; align-items: center; justify-content: center; overflow: hidden',
+      dot: 'width: 12px; height: 12px; border-radius: 4px; background: ' + F[k][1]
+    }));
+    return { strategies, cur: { name: c.name, rows, ret: c.ret, vol: c.vol } };
+  }
+}
+</script>
+</body>
+</html>

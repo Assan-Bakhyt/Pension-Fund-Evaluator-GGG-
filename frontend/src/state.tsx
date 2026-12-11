@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Meta } from "./api";
+import type { Meta, PersonalIn } from "./api";
 
 export type Sex = "male" | "female" | "unspecified";
 
@@ -14,6 +14,11 @@ export type Choices = {
   opv: number;                          // monthly compulsory pension contribution, ₸
   incomeMode: "opv" | "salary";         // Personalized Strategy: OPV typed, or salary (OPV = 10% computed by the core)
   employed: boolean;                    // still employed: future contributions; no -> C = 0
+  // Personalized Strategy answers (session only), shared so "Choose yourself" shows the same recommendation
+  rtAnswers: (number | null)[];         // three risk questions, 0 / 0.5 / 1
+  lossLimit: number | null;             // L in % (null = "don't know", no limit)
+  nbrkMode: "auto" | "manual"; nbrkShare: number;
+  useCurrent: boolean; currentWeights: Record<string, number>;
   autoPicked: boolean;                  // available companies were ticked once, after the age was first entered
 };
 type Ctx = { meta: Meta; choices: Choices; set: (c: Partial<Choices>) => void; toggle: (key: string) => void };
@@ -32,6 +37,8 @@ export function ChoicesProvider({ meta, children }: { meta: Meta; children: Reac
     selected: meta.entities.filter((e) => e.default_selected).map((e) => e.data_key),
     mix: {}, salary: 400_000, retireAge: null, autoPicked: false,
     opv: 60_000, incomeMode: "opv", employed: true,
+    rtAnswers: [null, null, null], lossLimit: null, nbrkMode: "auto", nbrkShare: 25,
+    useCurrent: false, currentWeights: { NBRK: 100 },
   }));
   const ipm = new Set(meta.managers.map((m) => m.key));
 
@@ -98,3 +105,21 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   }, deps);
   return state;
 }
+
+/** The Personalized Strategy request built from the shared profile and answers (null while the profile is not
+ * usable). `withAnswers` false: profile numbers only (years, HCR), as on the home page's quick estimate. */
+export function usePersonalRequest(withAnswers = true): PersonalIn | null {
+  const { choices: c } = useChoices();
+  const typed = c.incomeMode === "salary" ? c.salary : c.opv;
+  const ready = c.age != null && c.age >= 18 && c.age <= 100 && c.amount >= 0 && (!c.employed || typed > 0);
+  if (!ready) return null;
+  const answered = c.rtAnswers.every((a) => a != null);
+  return {
+    objective: "personal", age: c.age!, sex: c.sex, amount: c.amount, income_mode: c.incomeMode,
+    contribution: c.opv, salary: c.salary, still_employed: c.employed,
+    rt_answers: withAnswers && answered ? (c.rtAnswers as number[]) : null,
+    limit: c.lossLimit, nbrk_mode: c.nbrkMode, nbrk: c.nbrkShare,
+    current_weights: c.useCurrent ? c.currentWeights : null,
+  };
+}
+

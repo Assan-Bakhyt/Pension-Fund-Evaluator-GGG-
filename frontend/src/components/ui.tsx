@@ -1,16 +1,24 @@
 import { useId, useState, type ReactNode } from "react";
 import { useT } from "../i18n";
 
+/** Button styles of the redesign (docs/DESIGN_SPEC.md): pill shapes; lime = the main action of a screen. */
+export const btn = {
+  cta: "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-lime px-7 text-[16px] font-bold text-lime-ink no-underline transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45",
+  dark: "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-navy px-7 text-[16px] font-bold text-navy-fg no-underline transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45",
+  outline: "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-ink bg-card px-6 text-[15px] font-semibold text-ink no-underline transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-45",
+  ghost: "inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-semibold text-ink-2 no-underline hover:text-ink disabled:invisible",
+};
+
 export function Card({ children, className = "", as: Tag = "section" }:
   { children: ReactNode; className?: string; as?: "section" | "article" | "div" | "figure" }) {
-  return <Tag className={`rounded-ui border border-line bg-card p-6 shadow-sm ${className}`}>{children}</Tag>;
+  return <Tag className={`rounded-[var(--radius-card)] border border-line bg-card p-6 shadow-soft sm:p-7 ${className}`}>{children}</Tag>;
 }
 
-/** The ONE Signal Orange surface of a screen: its main conclusion. */
+/** The dark navy surface of a screen: its main conclusion (was the orange card before the redesign). */
 export function AccentCard({ label, children, plain = false }: { label: string; children: ReactNode; plain?: boolean }) {
   return (
-    <section className="rounded-ui bg-orange-strong p-5 text-white shadow-sm sm:p-6" aria-label={label}>
-      <div className="mb-2 text-[15px] font-semibold text-white">{label}</div>
+    <section className="rounded-[var(--radius-card)] border border-transparent bg-hero p-6 text-hero-fg shadow-soft dark:border-line sm:p-7" aria-label={label}>
+      <div className="mb-2 text-[13px] font-semibold tracking-[0.06em] text-lime uppercase">{label}</div>
       <div className={`text-[18px] leading-[1.5] ${plain ? "font-normal [&_.num]:font-bold" : "font-medium"}`}>{children}</div>
     </section>
   );
@@ -21,9 +29,10 @@ export function PageHeader({ eyebrow, title, lead, right }:
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="max-w-3xl">
-        <div className="text-sm font-medium text-steel">{eyebrow}</div>
-        <h1 className="mt-1 text-[28px] leading-[1.15] font-semibold sm:text-[34px]">{title}</h1>
-        {lead && <p className="mt-3 text-[16px] leading-relaxed text-ink-2">{lead}</p>}
+        <div className="inline-flex items-center gap-2 rounded-full bg-subtle px-3 py-1.5 text-[13px] font-medium text-ink-2">
+          <span className="h-2 w-2 rounded-full bg-good" aria-hidden="true" />{eyebrow}</div>
+        <h1 className="display mt-4 text-[34px] leading-[1.05] sm:text-[46px]">{title}</h1>
+        {lead && <p className="mt-3 text-[17px] leading-relaxed text-ink-2">{lead}</p>}
       </div>
       {right}
     </header>
@@ -49,13 +58,13 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-1.5">
       <span id={id} className="text-sm font-medium text-steel">{label}</span>
-      <div role="group" aria-labelledby={id} className="inline-flex max-w-full overflow-x-auto rounded-ui border border-line bg-card">
+      <div role="group" aria-labelledby={id} className="inline-flex max-w-full gap-1 self-start overflow-x-auto rounded-[14px] bg-subtle p-1">
         {options.map((o) => (
           <button key={o.value} type="button" title={o.title} disabled={disabled || o.disabled}
             aria-pressed={o.value === value} onClick={() => onChange(o.value)}
-            className={`num min-h-10 border-r border-line px-3.5 text-sm font-medium whitespace-nowrap last:border-r-0 transition-colors
+            className={`num min-h-10 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap transition
               disabled:cursor-not-allowed disabled:opacity-45
-              ${o.value === value ? "bg-subtle font-semibold text-ink shadow-[inset_0_-2px_0_var(--c-ink)]" : "text-ink-2 hover:bg-subtle"}`}>
+              ${o.value === value ? "bg-card text-ink shadow-[0_1px_3px_rgba(14,26,51,.12)] dark:shadow-none dark:ring-1 dark:ring-line" : "text-ink-2 hover:text-ink"}`}>
             {o.label}
           </button>
         ))}
@@ -71,7 +80,7 @@ export function SelectField({ label, value, onChange, options, step }:
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-steel">{step && <StepDot n={step} />}{label}</label>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)}
-        className="min-h-11 rounded-ui border border-line bg-card px-3 pr-8 text-base text-ink">
+        className="min-h-12 rounded-ui border border-line bg-card px-3 pr-8 text-base text-ink">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </div>
@@ -81,9 +90,11 @@ export function SelectField({ label, value, onChange, options, step }:
 /** "3000000" -> "3 000 000" while typing (digits only; the value itself stays a number). */
 const groupDigits = (v: number) => (Number.isFinite(v) ? Math.round(v).toLocaleString("en-US").replace(/,/g, " ") : "");
 
-export function NumberField({ label, value, onChange, suffix, step, min, max, hint, help, money = false, error, placeholder }:
+export function NumberField({ label, value, onChange, suffix, step, min, max, hint, help, money = false, error, placeholder, big = false }:
   { label: string; value: number | null; onChange: (v: number) => void; suffix?: string; step?: string;
-    min?: number; max?: number; hint?: string; help?: ReactNode; money?: boolean; error?: string | null; placeholder?: string }) {
+    min?: number; max?: number; hint?: string; help?: ReactNode; money?: boolean; error?: string | null; placeholder?: string;
+    big?: boolean }) {
+  const text = big ? "text-[26px] font-bold px-4 py-3" : "text-base px-3 py-2";
   const id = useId();
   const errId = `${id}-err`;
   // While typing, the money field shows what was typed (it may be empty); on blur it shows the value again.
@@ -94,7 +105,7 @@ export function NumberField({ label, value, onChange, suffix, step, min, max, hi
         <label htmlFor={id} className="text-sm font-medium text-steel">{step && <StepDot n={step} />}{label}</label>
         {help && <HelpTip>{help}</HelpTip>}
       </div>
-      <div className={`flex min-h-11 items-center rounded-ui bg-card pr-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-seafoam
+      <div className={`flex ${big ? "min-h-16 rounded-[14px] pr-4" : "min-h-12 rounded-ui pr-3"} items-center bg-card focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-seafoam
         ${error ? "border-2 border-bad" : "border border-line"}`}>
         {money ? (
           <input id={id} type="text" inputMode="numeric" autoComplete="off" value={draft ?? (value == null ? "" : groupDigits(value))}
@@ -105,14 +116,14 @@ export function NumberField({ label, value, onChange, suffix, step, min, max, hi
               onChange(d === "" ? 0 : Number(d));
             }}
             onBlur={() => setDraft(null)}
-            className="num w-full min-w-0 bg-transparent px-3 py-2 text-base text-ink outline-none focus-visible:outline-none" />
+            className={`num w-full min-w-0 bg-transparent ${text} text-ink outline-none focus-visible:outline-none`} />
         ) : (
           <input id={id} type="number" inputMode="decimal" value={value != null && Number.isFinite(value) ? value : ""} min={min} max={max}
             placeholder={placeholder} aria-invalid={!!error} aria-describedby={error ? errId : undefined}
             onChange={(e) => onChange(Number(e.target.value))}
-            className="num w-full min-w-0 bg-transparent px-3 py-2 text-base text-ink outline-none focus-visible:outline-none" />
+            className={`num w-full min-w-0 bg-transparent ${text} text-ink outline-none focus-visible:outline-none`} />
         )}
-        {suffix && <span className="text-sm text-steel">{suffix}</span>}
+        {suffix && <span className={big ? "text-[22px] font-bold text-ink" : "text-sm text-steel"}>{suffix}</span>}
       </div>
       {error ? <FieldError id={errId}>{error}</FieldError> : hint && <span className="text-xs text-steel">{hint}</span>}
     </div>
@@ -167,7 +178,7 @@ export function Fold({ summary, children, className = "", open }: { summary: Rea
 }
 
 function StepDot({ n }: { n: string }) {
-  return <span className="num mr-1.5 inline-grid h-4 w-4 place-items-center rounded-full bg-navy text-[10px] text-navy-fg">{n}</span>;
+  return <span className="num mr-1.5 inline-grid h-4 w-4 place-items-center rounded-full bg-navy text-[10px] text-lime">{n}</span>;
 }
 
 /** Pill radius is reserved for status badges (DESIGN.md). */
@@ -180,22 +191,19 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
   );
 }
 
-export function InfoTip({ children }: { children: ReactNode }) {
+/** Shared tooltip: a dark plate with 1–2 plain sentences, opened by hover, keyboard focus or a tap. */
+function Tip({ children, label, trigger }: { children: ReactNode; label: string; trigger: (open: boolean) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const t = useT();
   return (
-    <span className="relative inline-flex">
-      <button type="button" aria-label={t.ui.howCalc} aria-describedby={open ? id : undefined}
-        onClick={() => setOpen((o) => !o)} onBlur={() => setOpen(false)}
-        className="grid h-6 w-6 place-items-center rounded-full text-steel hover:text-ink">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" strokeLinecap="round" />
-        </svg>
-      </button>
+    <span className="relative inline-flex align-middle" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button type="button" aria-label={label} aria-expanded={open} aria-describedby={open ? id : undefined}
+        onClick={() => setOpen((o) => !o)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+        className="grid place-items-center rounded-full">{trigger(open)}</button>
       {open && (
         <span id={id} role="tooltip"
-          className="absolute top-7 left-1/2 z-20 w-72 max-w-[80vw] -translate-x-1/2 rounded-ui border border-line bg-card p-3 text-sm leading-relaxed text-ink-2 shadow-md">
+          className="absolute bottom-[calc(100%+10px)] left-1/2 z-40 w-[270px] max-w-[78vw] -translate-x-1/2 rounded-[12px] border border-white/10 bg-[#0e1a33] px-3.5 py-3 text-left text-[13px] font-normal normal-case leading-[1.5] tracking-normal whitespace-normal text-white shadow-lift">
           {children}
         </span>
       )}
@@ -203,25 +211,35 @@ export function InfoTip({ children }: { children: ReactNode }) {
   );
 }
 
-/** "?" next to a word: a short plain-language explanation, opened by a tap or click (not by hover only). */
-export function HelpTip({ children, label }: { children: ReactNode; label?: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+export function InfoTip({ children }: { children: ReactNode }) {
   const t = useT();
+  return <Tip label={t.ui.howCalc} trigger={() => (
+    <span className="grid h-6 w-6 place-items-center rounded-full text-steel hover:text-ink">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" strokeLinecap="round" />
+      </svg></span>)}>{children}</Tip>;
+}
+
+/** "?" next to a word or a number: a short plain-language explanation (hover, focus or tap). */
+export function HelpTip({ children, label }: { children: ReactNode; label?: string }) {
+  const t = useT();
+  return <Tip label={label ?? t.ux.help} trigger={(open) => (
+    <span className={`grid h-[22px] w-[22px] place-items-center rounded-full border text-[12px] font-semibold leading-none transition-colors
+      ${open ? "border-ink bg-ink text-card" : "border-fog bg-card text-ink-2 hover:border-ink hover:text-ink"}`}>?</span>)}>{children}</Tip>;
+}
+
+/** "This is a possible variant, not a promise" (DESIGN_SPEC §5): on the home page, the result and "Choose yourself". */
+export function Disclaimer({ short = false }: { short?: boolean }) {
+  const d = useT().ds;
   return (
-    <span className="relative inline-flex align-middle">
-      <button type="button" aria-label={label ?? t.ux.help} aria-expanded={open} aria-describedby={open ? id : undefined}
-        onClick={() => setOpen((o) => !o)} onBlur={() => setOpen(false)}
-        className={`grid h-6 w-6 place-items-center rounded-full border text-xs font-semibold leading-none transition-colors
-          ${open ? "border-ink bg-ink text-card" : "border-fog text-steel hover:border-ink hover:text-ink"}`}>?</button>
-      {open && (
-        <span id={id} role="tooltip"
-          className="absolute top-7 left-1/2 z-20 w-72 max-w-[80vw] -translate-x-1/2 rounded-ui border border-line bg-card p-3 text-left text-sm font-normal normal-case leading-relaxed tracking-normal text-ink-2 shadow-md">
-          {children}
-        </span>
-      )}
-    </span>
-  );
+    <aside className="print-break flex items-start gap-3.5 rounded-[18px] border border-note-line bg-note px-5 py-4 text-note-ink sm:px-6">
+      <svg className="mt-0.5 shrink-0" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.5" /></svg>
+      <div className="flex flex-col gap-1 text-[14px] leading-[1.6]">
+        <b className="text-[15px] font-semibold">{short ? d.warnShortTitle : d.warnTitle}</b>
+        <span>{short ? d.warnShort : d.warn}</span>
+      </div>
+    </aside>);
 }
 
 /** Numbered step of the page path: 1 → 2 → Result. */
@@ -230,8 +248,8 @@ export function StepTitle({ n, title, lead, help, right }:
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 max-w-2xl">
-        <h2 className="flex items-center gap-2.5 text-[20px] leading-tight font-medium">
-          <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-ink text-sm font-semibold text-ink">{n}</span>
+        <h2 className="flex items-center gap-2.5 text-[21px] leading-tight font-bold">
+          <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-lime">{n}</span>
           {title}{help && <HelpTip>{help}</HelpTip>}
         </h2>
         {lead && <p className="mt-1.5 text-[15px] text-steel">{lead}</p>}
@@ -245,19 +263,19 @@ export function StepTitle({ n, title, lead, help, right }:
 export function ResultHero({ label, items, children, action }:
   { label: string; items: { label: string; value: string; strong?: boolean }[]; children?: ReactNode; action?: ReactNode }) {
   return (
-    <section className="rounded-ui bg-orange-strong p-5 text-white shadow-sm sm:p-6" aria-label={label}>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="text-[15px] font-semibold text-white">{label}</div>
+    <section className="rounded-[var(--radius-card)] border border-transparent bg-hero p-6 text-hero-fg shadow-soft dark:border-line sm:p-8" aria-label={label}>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-[13px] font-semibold tracking-[0.06em] text-lime uppercase">{label}</div>
         {action}
       </div>
       <dl className="grid gap-5 sm:grid-cols-3 sm:items-end">
         {items.map((it) => (
           <div key={it.label} className={`flex flex-col-reverse gap-1 ${it.strong ? "max-sm:order-first" : ""}`}>
-            <dt className={`text-white ${it.strong ? "text-[17px] font-semibold" : "text-[15px] font-medium"}`}>{it.label}</dt>
-            <dd className={`num m-0 leading-tight ${it.strong ? "text-[44px] font-bold tracking-[-0.02em]" : "text-[24px] font-semibold"}`}>{it.value}</dd>
+            <dt className={`${it.strong ? "text-[16px] font-semibold text-hero-fg" : "text-[15px] font-medium text-hero-muted"}`}>{it.label}</dt>
+            <dd className={`num m-0 leading-tight ${it.strong ? "display text-[46px] text-lime" : "text-[26px] font-bold"}`}>{it.value}</dd>
           </div>))}
       </dl>
-      {children && <div className="mt-4 text-[16px] leading-relaxed font-medium">{children}</div>}
+      {children && <div className="mt-5 text-[16px] leading-relaxed font-medium text-hero-fg/95">{children}</div>}
     </section>
   );
 }
@@ -266,7 +284,7 @@ export function ResultHero({ label, items, children, action }:
 export function Advanced({ summary, children }: { summary: string; children: ReactNode }) {
   return (
     <details className="group">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-ui border border-line bg-card px-6 text-sm font-medium text-ink shadow-sm [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-card px-6 text-[16px] font-bold text-ink shadow-soft [&::-webkit-details-marker]:hidden">
         {summary}<Chevron />
       </summary>
       <div className="mt-6 flex flex-col gap-8">{children}</div>
@@ -289,8 +307,8 @@ export function Placeholder({ title, children }: { title: string; children: Reac
 
 export function Details({ summary, children }: { summary: string; children: ReactNode }) {
   return (
-    <details className="group rounded-ui border border-line bg-card shadow-sm">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-6 text-sm font-medium text-ink">
+    <details className="group rounded-[var(--radius-card)] border border-line bg-card shadow-soft">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-6 text-[15px] font-semibold text-ink">
         {summary}<Chevron />
       </summary>
       <div className="details-body border-t border-line p-6">{children}</div>

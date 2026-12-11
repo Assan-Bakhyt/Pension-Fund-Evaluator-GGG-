@@ -4,6 +4,7 @@
 // RULE_CARD.md / RESULT_CARD.md and the raw ENPF category names are shown as written.
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { PS } from "./i18n_personal";
+import { DS } from "./i18n_design";
 import { setFormatLang, type Lang } from "./format";
 import { softly } from "./motion";
 import { useChoices } from "./state";
@@ -610,6 +611,7 @@ const en = {
     methodsMore: "Every formula: docs/METHODS.md · sources and cross-checks: DATA.md · decisions: DECISIONS.md.",
   },
   ps: PS.en,
+  ds: DS.en,
 };
 
 export type Dict = typeof en;
@@ -1196,6 +1198,7 @@ const ru: Dict = {
     methodsMore: "Все формулы: docs/METHODS.md · источники и сверки: DATA.md · решения: DECISIONS.md.",
   },
   ps: PS.ru,
+  ds: DS.ru,
 };
 
 // ------------------------------------------------------------------ Қазақша
@@ -1780,6 +1783,7 @@ const kk: Dict = {
     methodsMore: "Барлық формулалар: docs/METHODS.md · дереккөздер мен салыстырулар: DATA.md · шешімдер: DECISIONS.md.",
   },
   ps: PS.kk,
+  ds: DS.kk,
 };
 
 const DICTS: Record<Lang, Dict> = { en, ru, kk };

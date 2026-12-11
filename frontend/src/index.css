@@ -1,11 +1,13 @@
 @import "tailwindcss";
 
-/* Column design system (docs/brief/DESIGN.md). Light = the reference; dark = Midnight Ink inversion. */
+/* Design system: docs/DESIGN_SPEC.md (redesign, DECISIONS #65) on top of the Column tokens. Light = the mockup;
+   dark = Midnight Ink inversion. Only colours, type and shapes: no number is computed here. */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: "Inter Tight Variable", "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --color-canvas: var(--c-canvas);
   --color-card: var(--c-card);
@@ -27,26 +29,51 @@
   --text-xs--line-height: 1.45;
   --color-peach: #f2936b;
   --color-subtle: var(--c-subtle);
+  --color-lime: var(--c-lime);              /* main buttons (mockup #9FE870) */
+  --color-lime-ink: var(--c-lime-ink);      /* text on lime */
+  --color-lime-soft: var(--c-lime-soft);    /* light green panels */
+  --color-lime-soft-ink: var(--c-lime-soft-ink);
+  --color-good: var(--c-good);
+  --color-hero: var(--c-hero);              /* dark navy cards */
+  --color-hero-fg: var(--c-hero-fg);
+  --color-hero-muted: var(--c-hero-muted);
+  --color-note: var(--c-note);              /* the "possible variant, not a promise" panel */
+  --color-note-line: var(--c-note-line);
+  --color-note-ink: var(--c-note-ink);
   --color-warn: var(--c-warn);
   --color-bad: var(--c-bad);
 
-  --radius-ui: 8px;
+  --radius-ui: 12px;
+  --radius-card: 24px;
   --shadow-sm: rgba(18, 22, 30, 0.024) 0px 1px 4px 0px, rgba(18, 22, 30, 0.05) 0px 1px 0px 0px, rgba(18, 22, 30, 0.024) 0px 0px 0px 1px;
+  --shadow-soft: 0 12px 36px rgba(14, 26, 51, 0.06);
+  --shadow-lift: 0 24px 60px rgba(14, 26, 51, 0.10);
   --shadow-btn: rgba(17, 26, 74, 0.1) 0px 1px 3px 0px, rgba(17, 26, 74, 0.05) 0px 1px 0px 0px, rgba(255, 255, 255, 0.5) 0px 1px 0px 0px inset;
 }
 
 :root {
-  --c-canvas: #f6f6f8;
+  --c-canvas: #f6f8fb;
   --c-card: #ffffff;
-  --c-line: #e3e4e8;
-  --c-ink: #111a4a;        /* Indigo Navy: headings, primary text */
-  --c-ink-2: #3b3e47;      /* Slate Ink: body */
-  --c-steel: #6f727b;      /* Steel (#7c7f88) darkened 1 step to pass 4.5:1 on white */
-  --c-fog: #a9acb6;
-  --c-navy: #111a4a;
+  --c-line: #e6eaf0;
+  --c-ink: #0e1a33;        /* mockup navy: headings, primary text */
+  --c-ink-2: #3d4a5f;      /* body */
+  --c-steel: #5a6578;      /* small text, passes 4.5:1 on white */
+  --c-fog: #b8c0cc;
+  --c-navy: #0e1a33;
   --c-navy-fg: #ffffff;
   --c-seafoam: #167e6c;    /* Seafoam 700: KPI numbers, data */
-  --c-subtle: #f0f1f4;
+  --c-subtle: #f1f4f8;
+  --c-lime: #9fe870;
+  --c-lime-ink: #163300;
+  --c-lime-soft: #eef9e5;
+  --c-lime-soft-ink: #2f4a1a;
+  --c-good: #2e7d32;
+  --c-hero: #0e1a33;
+  --c-hero-fg: #ffffff;
+  --c-hero-muted: #c9d2e3;
+  --c-note: #fff8ea;
+  --c-note-line: #f0d9a8;
+  --c-note-ink: #5c3f00;
   --c-warn: #9a5b00;
   --c-bad: #b3261e;
   color-scheme: light;
@@ -64,6 +91,17 @@
   --c-navy-fg: #0c1c28;
   --c-seafoam: #44b48b;    /* Seafoam 600 keeps contrast on dark */
   --c-subtle: #102433;
+  --c-lime: #9fe870;
+  --c-lime-ink: #163300;
+  --c-lime-soft: #15301f;
+  --c-lime-soft-ink: #cdeeb8;
+  --c-good: #6fd28a;
+  --c-hero: #13283a;
+  --c-hero-fg: #ffffff;
+  --c-hero-muted: #b4c0d2;
+  --c-note: #261f10;
+  --c-note-line: #5a4520;
+  --c-note-ink: #f2d9a6;
   --c-warn: #f0b45a;
   --c-bad: #ff8a80;
   color-scheme: dark;
@@ -77,7 +115,9 @@ body { margin: 0; font-family: var(--font-sans); font-feature-settings: "cv11" 1
 /* Horizontally scrollable rows (the menu on phones) without a visible scrollbar */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-h1, h2, h3 { color: var(--c-ink); letter-spacing: -0.02em; }
+/* In the base layer so a utility class (text-hero-fg on a dark card) can recolour a heading */
+@layer base { h1, h2, h3 { color: var(--c-ink); letter-spacing: -0.02em; } }
+.display { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.015em; }
 
 /* Theme switch: the new theme grows as a circle from the button (View Transitions API) */
 ::view-transition-old(root),
@@ -110,7 +150,8 @@ html { scroll-behavior: smooth; }
 @layer base { :focus-visible { outline: 2px solid var(--c-seafoam); outline-offset: 2px; border-radius: 6px; } }
 
 /* Dark theme: cards are told apart by their background and border; a shadow is invisible there, so none */
-[data-theme="dark"] .shadow-sm, [data-theme="dark"] .shadow-md, [data-theme="dark"] .shadow-btn { box-shadow: none; }
+[data-theme="dark"] .shadow-sm, [data-theme="dark"] .shadow-md, [data-theme="dark"] .shadow-btn,
+[data-theme="dark"] .shadow-soft, [data-theme="dark"] .shadow-lift { box-shadow: none; }
 
 /* Number fields: no tiny spinner arrows (typing is easier); hints in empty fields in a readable grey */
 input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -131,4 +172,13 @@ input::placeholder { color: var(--c-steel); opacity: 1; }
 /* Phone menu: the last visible item fades out to show the row scrolls sideways */
 @media (max-width: 767px) {
   .nav-fade { -webkit-mask-image: linear-gradient(to right, #000 82%, transparent); mask-image: linear-gradient(to right, #000 82%, transparent); }
+}
+
+/* Print ("Download PDF" = the browser's Save as PDF): only the page content, no menu, no buttons, no folds */
+@media print {
+  header, footer, nav, .no-print { display: none !important; }
+  body, html { background: #fff !important; }
+  .page > * { animation: none !important; }
+  details:not([open]) { display: none !important; }
+  .print-break { break-inside: avoid; }
 }

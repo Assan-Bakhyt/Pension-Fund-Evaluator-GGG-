@@ -1,83 +1,456 @@
-// Personalized Strategy, sub-section "My strategy" of the Strategy page (queue 1 of the brief, DECISIONS #58, #60): 1 about you -> 2 preferences -> 3 portfolio.
-// Every number comes from POST /api/advisor with objective "personal" (pfe.core.profile); this file only renders
-// and formats. The client profile (age, sex, savings, OPV / salary, employment) is shared with the Strategy tab
-// for the session only (state.tsx), never stored.
-import { useEffect, useId, useRef, useState } from "react";
-import { api, DataMissing, Refused, type FilterRows, type Personal as R, type PersonalIn, type PersonalPortfolio } from "../api";
-import { Advanced, Badge, Card, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField, ResultHero,
-  Segmented, SelectField, StepTitle, Table } from "../components/ui";
-import { Logo, useEntities } from "../entities";
-import { kzt, month, num, pct, share } from "../format";
+// "My strategy" (Personalized Strategy, queue 1 of the brief, DECISIONS #58, #60, #65): a quiz with one question per
+// screen (docs/Quiz.dc.html), then the result (docs/Personal.dc.html). Every number comes from POST /api/advisor with
+// objective "personal" (pfe.core.profile); this file only renders, formats and hides funds with a 0% share.
+// The profile and the answers live in the shared session state (state.tsx), never stored.
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { api, DataMissing, Refused, type FilterRows, type Personal as R, type PersonalPortfolio } from "../api";
+import { Advanced, Badge, btn, Card, Disclaimer, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField,
+  Segmented, SelectField, Table } from "../components/ui";
+import { kzt, month, num, pct, riskLevel, share, swingLevel } from "../format";
 import { useNames, useT } from "../i18n";
-import { useAsync, useChoices, useDebounced } from "../state";
-import { DataMissingBox, IconTile, LossPicker, OptionCard, primary, secondary, Tile, WindowNote } from "./Advisor";
+import { useAsync, useChoices, useDebounced, usePersonalRequest } from "../state";
+import { DataMissingBox, WindowNote } from "./Advisor";
+import { FundList } from "../components/funds";
 
 const SCORES = [0, 0.5, 1];
 const PRESETS = Array.from({ length: 21 }, (_, i) => i * 5);
 const FILTERS = ["real_floor", "loss_limit", "recovery"] as const;
 const STRESSES = ["private_down", "nbrk_down", "market_crisis", "fx_down"];
+const STEPS = 7;
 
-/** One risk question as three radio cards (scores 0 / 0.5 / 1). */
-function Question({ q, answers, value, onChange }: { q: string; answers: string[]; value: number | null; onChange: (v: number) => void }) {
-  const name = useId();
+/** A big answer card with a radio dot (the quiz's choice style). */
+function Choice({ on, onPick, label, sub }: { on: boolean; onPick: () => void; label: string; sub: string }) {
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-[17px] font-medium text-ink">{q}</legend>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {answers.map((text, i) => (
-          <OptionCard key={i} name={name} on={value === SCORES[i]} onPick={() => onChange(SCORES[i])} title={text}
-            visual={(on) => <IconTile on={on}><text x="12" y="16" textAnchor="middle" fontSize="11" stroke="none"
-              fill="currentColor">{i + 1}</text></IconTile>}>{""}</OptionCard>))}
-      </div>
-    </fieldset>);
+    <button type="button" role="radio" aria-checked={on} onClick={onPick}
+      className={`flex items-center gap-4 rounded-[18px] border-[1.5px] px-5 py-4 text-left transition
+        ${on ? "border-ink bg-lime-soft" : "border-line bg-card hover:border-steel"}`}>
+      <span aria-hidden="true" className={`h-[22px] w-[22px] shrink-0 rounded-full bg-card ${on ? "border-[7px] border-ink" : "border-2 border-fog"}`} />
+      <span className="flex flex-col gap-1">
+        <b className="text-[17px] text-ink">{label}</b>
+        <span className="text-[14px] leading-[1.45] text-ink-2">{sub}</span>
+      </span>
+    </button>);
 }
 
-/** Bar "future contributions HCR / already saved 1 − HCR" (both shares from the core). */
-function CapitalBar({ hcr, saved }: { hcr: number; saved: number }) {
-  const p = useT().ps;
-  const { scenario, colour } = useEntities();
-  const { meta } = useChoices();
+/** A pill button of a small choice (sex). */
+function Pill({ on, onPick, children }: { on: boolean; onPick: () => void; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2"><h3 className="text-[17px] font-medium text-ink">{p.barTitle}</h3>
-        <HelpTip>{p.barHelp}</HelpTip></div>
-      <div className="flex h-7 w-full overflow-hidden rounded-ui bg-subtle" role="img"
-        aria-label={`${p.barFuture(pct(hcr, 0))}, ${p.barSaved(pct(saved, 0))}`}>
-        <span style={{ width: `${hcr * 100}%`, background: scenario }} />
-        <span style={{ width: `${saved * 100}%`, background: colour(meta.benchmark.key) }} />
+    <button type="button" aria-pressed={on} onClick={onPick}
+      className={`min-h-12 rounded-[14px] border-[1.5px] px-5 text-[16px] font-semibold transition
+        ${on ? "border-navy bg-navy text-navy-fg" : "border-line bg-card text-ink hover:border-steel"}`}>{children}</button>);
+}
+
+/** One of the three tiles next to the split: average a year / beat inflation / how much it jumps. */
+function ResultTiles({ x }: { x: PersonalPortfolio }) {
+  const d = useT().ds;
+  const level = swingLevel(x.volatility);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="rounded-[18px] bg-lime-soft px-5 py-4">
+        <div className="flex items-center gap-1.5 text-[13px] text-lime-soft-ink">{d.avgYear}<HelpTip>{d.avgTip}</HelpTip></div>
+        <div className="num display mt-1 text-[38px] leading-none text-lime-ink dark:text-lime">{pct(x.expected_return, 1)}</div>
       </div>
-      <div className="num flex flex-wrap justify-between gap-2 text-sm text-ink-2">
-        <span>{p.barFuture(pct(hcr, 0))}</span><span>{p.barSaved(pct(saved, 0))}</span>
+      <div className="rounded-[18px] bg-subtle px-5 py-4">
+        <div className="flex items-center gap-1.5 text-[13px] text-ink-2">{x.real_hist >= 0 ? d.beatInfl : d.lostInfl}<HelpTip>{d.realTip}</HelpTip></div>
+        <div className={`num mt-1 text-[24px] font-bold ${x.real_hist >= 0 ? "text-ink" : "text-bad"}`}>{pct(x.real_hist, 1, true)}</div>
+      </div>
+      <div className="rounded-[18px] bg-subtle px-5 py-4">
+        <div className="flex items-center gap-1.5 text-[13px] text-ink-2">{d.swing}<HelpTip>{d.swingTip(pct(x.volatility, 1))}</HelpTip></div>
+        <div className="mt-1 text-[24px] font-bold text-ink">{level ? d.swingLevels[level] : "—"}</div>
       </div>
     </div>);
 }
 
-/** Target weights and amounts, one row per fund. */
-function Weights({ d, amount }: { d: R; amount: number }) {
-  const p = useT().ps;
+const STATUS_TONE: Record<string, string> = {
+  TRANSFER: "bg-lime-soft text-lime-soft-ink",
+  TRANSFER_CAUTION: "bg-note text-note-ink",
+  KEEP_ENPF: "bg-subtle text-ink",
+  INFEASIBLE: "bg-bad/10 text-bad",
+};
+
+/** The quiz: one question per screen, progress bar, back / next; a live summary on the right. */
+function Quiz({ r, loading, onDone, step, setStep }: { r: R | undefined; loading: boolean; onDone: () => void;
+  step: number; setStep: (n: number) => void }) {
+  const { meta, choices: c, set } = useChoices();
+  const t = useT();
+  const d = t.ds, p = t.ps;
   const names = useNames();
-  const { byKey, colour } = useEntities();
-  const w = d.weights!;
+  const [rawAge, setRawAge] = useState(c.age == null ? "" : String(c.age));
+  const n = Number(rawAge);
+  const ageOk = rawAge !== "" && Number.isInteger(n) && n >= 18 && n <= 100;
+  const typed = c.incomeMode === "salary" ? c.salary : c.opv;
+  const cs = r?.contribution_summary;
+  const rp = r?.risk_profile;
+  const payout = r?.investment_decision === "PAYOUT";
+  const nothing = r?.investment_decision === "DATA_MISSING";
+  const examples = r?.limit_examples ?? [];
+  const after10 = examples.find((e) => e.limit === 10)?.after;
+  const answered = c.rtAnswers.every((a) => a != null);
+  const valid = [ageOk && !!r && !payout, !nothing, !c.employed || typed > 0, c.rtAnswers[0] != null,
+    c.rtAnswers[1] != null, c.rtAnswers[2] != null, answered][step];
+  const rt = (i: number, v: number) => set({ rtAnswers: c.rtAnswers.map((a, j) => (j === i ? v : a)) });
+  const q = [d.qAge, d.qSaved, d.qOpv, d.qFall(kzt(c.amount), after10 != null ? kzt(after10) : "—"), d.qGoal, d.qExp, d.qLoss][step];
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { head.current?.focus({ preventScroll: true }); }, [step]);
+
   return (
-    <Card className="flex flex-col gap-4">
-      <h3 className="text-[17px] font-medium text-ink">{p.weightsTitle}</h3>
-      <div className="flex h-9 w-full overflow-hidden rounded-ui bg-subtle" role="img"
-        aria-label={d.funds.map((k, i) => `${names[k]} ${pct(w[i], 0)}`).join(", ")}>
-        {d.funds.map((k, i) => w[i] > 0 && (
-          <span key={k} className="num flex items-center justify-center border-r-2 border-card text-xs font-semibold text-white last:border-r-0"
-            style={{ width: `${w[i] * 100}%`, background: colour(k) }}>{w[i] >= 0.07 ? pct(w[i], 0) : ""}</span>))}
-      </div>
-      <Table head={p.weightsHead} align={["l", "r", "r"]} rows={[
-        ...d.funds.map((k, i) => [
-          <span key="n" className={`flex items-center gap-2 ${w[i] > 0 ? "" : "opacity-55"}`}>
-            {byKey[k] && <Logo e={byKey[k]} size={22} dim={!w[i]} />}{names[k]}</span>,
-          <span key="w" className={w[i] > 0 ? "font-semibold text-ink" : ""}>{pct(w[i], 0)}</span>, kzt(d.amounts![i])]),
-        [<b key="t" className="font-semibold text-ink">{p.total}</b>, pct(1, 0), <b key="a" className="font-semibold text-ink">{kzt(amount)}</b>],
-      ]} />
-    </Card>);
+    <div className="flex flex-wrap items-start gap-7">
+      <section className="flex min-w-0 flex-[999_1_540px] flex-col gap-6 rounded-[28px] border border-line bg-card p-6 shadow-soft sm:p-10">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex justify-between gap-3 text-[14px] font-semibold text-ink-2">
+            <span>{d.qOf(step + 1, STEPS)}</span><span>{step < 3 ? d.secAbout : d.secRisk}</span></div>
+          <div className="h-2 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step + 1}>
+            <div className="h-full rounded-full bg-good transition-all duration-300" style={{ width: `${((step + 1) / STEPS) * 100}%` }} /></div>
+        </div>
+        <div className="flex flex-col gap-2.5">
+          <h1 ref={head} tabIndex={-1} className="display text-[30px] leading-[1.1] outline-none sm:text-[38px]">{q.title}</h1>
+          <p className="text-[17px] leading-[1.55] text-ink-2">{q.hint}</p>
+        </div>
+
+        {step === 0 && (
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-2">
+              <label htmlFor="quiz-age" className="text-[14px] text-ink-2">{d.ageLabel}</label>
+              <input id="quiz-age" type="number" inputMode="numeric" min={18} max={100} value={rawAge} placeholder="18–100"
+                aria-invalid={rawAge !== "" && !ageOk}
+                onChange={(e) => {
+                  setRawAge(e.target.value);
+                  const v = Number(e.target.value);
+                  set({ age: e.target.value !== "" && Number.isInteger(v) && v >= 18 && v <= 100 ? v : null });
+                }}
+                className={`num min-h-16 rounded-[14px] bg-card px-5 text-[28px] font-bold text-ink ${rawAge !== "" && !ageOk ? "border-2 border-bad" : "border border-line"}`} />
+              {rawAge !== "" && !ageOk && <FieldError>{p.ageErr}</FieldError>}
+            </div>
+            <div className="flex flex-col gap-2 text-[14px] text-ink-2">
+              <span>{d.sexLabel} <span className="text-[13px]">{d.sexNote}</span></span>
+              <div className="flex flex-wrap gap-2">
+                {(["male", "female", "unspecified"] as const).map((s) => (
+                  <Pill key={s} on={c.sex === s} onPick={() => set({ sex: s })}>{s === "male" ? d.male : s === "female" ? d.female : d.sexNone}</Pill>))}
+              </div>
+              {r?.retirement.sex_assumed && <span className="text-[13px] text-steel">{p.sexNote(r.retirement.retire_age)}</span>}
+            </div>
+            {payout && <div role="status" className="rounded-[16px] bg-note px-5 py-4 text-[15px] text-note-ink">
+              <b>{p.payoutTitle}. </b>{p.payoutText(r!.retirement.retire_age)}</div>}
+          </div>)}
+
+        {step === 1 && (
+          <div className="flex flex-col gap-4">
+            <NumberField big money label={d.savedLabel} value={c.amount} onChange={(v) => Number.isFinite(v) && v >= 0 && set({ amount: v })} />
+            <div className="rounded-[16px] bg-subtle px-5 py-4 text-[15px] leading-[1.55] text-ink-2"><b className="text-ink">{d.whereTitle}</b> {d.whereText}</div>
+            {nothing && <div role="status" className="rounded-[16px] bg-note px-5 py-4 text-[15px] text-note-ink">{p.noDataText}</div>}
+          </div>)}
+
+        {step === 2 && (
+          <div className="flex flex-col gap-4">
+            {c.employed && <>
+              <Segmented label={d.qOpv.title} value={c.incomeMode}
+                options={[{ value: "salary", label: d.modeSalary }, { value: "opv", label: d.modeOpv }]}
+                onChange={(v) => set({ incomeMode: v })} />
+              {c.incomeMode === "salary"
+                ? <NumberField big money label={d.salaryLabel} value={c.salary} error={c.salary > 0 ? null : p.needContribution}
+                    onChange={(v) => set({ salary: v })} />
+                : <NumberField big money label={d.opvLabel} value={c.opv} error={c.opv > 0 ? null : p.needContribution}
+                    onChange={(v) => set({ opv: v })} />}
+              {cs && c.incomeMode === "salary" && cs.employed && (
+                <div className="rounded-[16px] bg-lime-soft px-5 py-4 text-[16px] text-lime-soft-ink">
+                  {d.opvCalc(pct(meta.opv_rule.rate, 0), kzt(cs.typed), kzt(cs.monthly))}</div>)}
+              {cs?.capped && cs.cap != null && <p className="text-[14px] text-warn">{d.opvCapped(kzt(cs.cap))}</p>}
+            </>}
+            <label className="flex items-center gap-3 text-[15px] text-ink-2">
+              <input type="checkbox" className="h-5 w-5" checked={!c.employed} onChange={(e) => set({ employed: !e.target.checked })} />
+              {d.notWorking}</label>
+            {!c.employed && <p className="text-[14px] text-steel">{d.notWorkingNote}</p>}
+            <p className="text-[13px] text-steel">{p.byInput}</p>
+          </div>)}
+
+        {step >= 3 && step <= 5 && (
+          <div role="radiogroup" aria-label={q.title} className="flex flex-col gap-3">
+            {d.rtOpts[step - 3].map(([label, sub], i) => (
+              <Choice key={i} on={c.rtAnswers[step - 3] === SCORES[i]} onPick={() => rt(step - 3, SCORES[i])} label={label} sub={sub} />))}
+          </div>)}
+
+        {step === 6 && (
+          <div className="flex flex-col gap-4">
+            <div role="radiogroup" aria-label={q.title} className="flex flex-col gap-3">
+              {examples.map((e) => {
+                const [label, sub] = e.limit === 0 ? d.lossZero(kzt(c.amount)) : d.lossUpTo(e.limit, kzt(e.after));
+                return <Choice key={e.limit} on={c.lossLimit === e.limit} onPick={() => set({ lossLimit: e.limit })} label={label} sub={sub} />;
+              })}
+              <Choice on={c.lossLimit == null} onPick={() => set({ lossLimit: null })} label={d.lossUnknown[0]} sub={d.lossUnknown[1]} />
+            </div>
+            {c.lossLimit === 0 && <p className="text-[14px] text-steel">{d.lossZeroNote}</p>}
+            <Fold summary={d.extraTitle}>
+              <div className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-end gap-4">
+                  <Segmented label={p.nbrkQ} value={c.nbrkMode}
+                    options={[{ value: "auto", label: p.nbrkAuto }, { value: "manual", label: p.nbrkManual }]}
+                    onChange={(v) => set({ nbrkMode: v })} />
+                  {c.nbrkMode === "manual" && <div className="w-40"><SelectField label={p.nbrkShare} value={String(c.nbrkShare)}
+                    onChange={(v) => set({ nbrkShare: Number(v) })} options={PRESETS.map((x) => ({ value: String(x), label: share(x) }))} /></div>}
+                </div>
+                <p className="text-sm text-steel">{c.nbrkMode === "auto" ? p.nbrkAutoNote : p.nbrkManualNote}</p>
+                <div className="border-t border-line pt-3">
+                  <p className="text-sm font-semibold text-ink">{p.currentTitle}</p>
+                  <p className="mt-1 text-sm text-steel">{p.currentLead}</p>
+                  <label className="mt-2 flex items-center gap-2 text-sm text-ink">
+                    <input type="checkbox" checked={c.useCurrent} onChange={(e) => set({ useCurrent: e.target.checked })} />{p.currentUse}</label>
+                  {c.useCurrent && <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    {(r?.funds ?? ["NBRK", "HF", "CENTRAS", "BCC", "ALATAU"]).map((k) => (
+                      <NumberField key={k} label={names[k] ?? k} suffix="%" value={c.currentWeights[k] ?? 0} min={0} max={100}
+                        onChange={(v) => Number.isFinite(v) && v >= 0 && set({ currentWeights: { ...c.currentWeights, [k]: v } })} />))}
+                  </div>}
+                </div>
+              </div>
+            </Fold>
+          </div>)}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+          <button type="button" className={btn.ghost} disabled={step === 0} onClick={() => setStep(step - 1)}>{d.back}</button>
+          {step < STEPS - 1
+            ? <button type="button" className={btn.dark} disabled={!valid || (step === 0 && loading && !r)} onClick={() => setStep(step + 1)}>{d.next}</button>
+            : <button type="button" className={btn.cta} disabled={!valid || !r?.investment_decision} onClick={onDone}>{d.showResult}</button>}
+        </div>
+      </section>
+
+      <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
+        <div className="flex flex-col gap-3.5 rounded-[22px] border border-line bg-card p-6">
+          <b className="text-[16px] text-ink">{d.sideKnow}</b>
+          <Row k={d.sideAge} v={c.age != null ? String(c.age) : "—"} />
+          <Row k={d.sideYears} v={rp && !payout ? p.yearsVal(rp.years) : "—"} />
+          <Row k={d.sideSaved} v={kzt(c.amount)} />
+          <Row k={d.sideOpv} v={cs ? kzt(cs.monthly) : "—"} />
+        </div>
+        <div className="flex flex-col gap-2 rounded-[22px] bg-hero p-6 text-hero-fg">
+          <b className="text-lime">{d.sideNoRightTitle}</b>
+          <span className="text-[15px] leading-[1.55] text-hero-muted">{d.sideNoRight}</span>
+        </div>
+        <div className="flex items-start gap-2.5 px-1.5 text-[13px] leading-[1.5] text-ink-2">
+          <svg className="shrink-0" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+          {d.sidePrivacy}
+        </div>
+      </aside>
+    </div>);
 }
 
-/** PASS / FAIL / not applied of one filter. */
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex justify-between gap-3 text-[15px]"><span className="text-ink-2">{k}</span><b className="num text-ink">{v}</b></div>;
+}
+
+/** The result screen (docs/Personal.dc.html): stepper and profile chips, the main card, "if nothing changes" vs
+ * "our variant", why, the disclaimer, what to do next, a way to "Choose yourself", and "For specialists". */
+function Result({ r, busy, onEdit }: { r: R; busy: boolean; onEdit: () => void }) {
+  const { choices: c } = useChoices();
+  const t = useT();
+  const d = t.ds, p = t.ps;
+  const names = useNames();
+  const decision = r.investment_decision!;
+  const rp = r.risk_profile;
+  const nb = r.nbrk_check!;
+  const keep = decision === "KEEP_ENPF";
+  const none = decision === "INFEASIBLE";
+  const x = keep ? nb : r.selected ?? null;
+  const w = r.weights ?? null;
+  const held = w ? w.map((v, i) => ({ k: r.funds[i], v })).filter((h) => h.v > 0) : [];
+  const privateHeld = held.filter((h) => h.k !== "NBRK");
+  const headline = keep ? d.headlineKeep : none ? d.headlineNone
+    : d.headline(privateHeld.length, held.some((h) => h.k === "NBRK"));
+  const reasons = (r.decision_reasons ?? []).map((code) => {
+    const [k, detail] = code.split(":");
+    if (keep) return p.keepText[k] ?? k;
+    if (none) return null;
+    return d.plainReason(k, k === "nbrk_failed" ? detail ?? null : null);
+  }).filter(Boolean) as string[];
+  const why = none ? r.breach.map((b) => p.breach[b] ?? b).join("; ") : "";
+  const level = riskLevel(rp.s);
+  const lw = level ? d.levelWords[level] : "";
+  const limit = rp.limited_by.includes("rt") ? "rt" : rp.limited_by[0] ?? "rt";
+  const limitText = d.whyLimit[limit](lw);
+  const cs = r.contribution_summary;
+  const realLine = (v: number) => (v >= 0 ? d.beatLine(pct(v, 1, true)) : d.lostLine(pct(v, 1, true)));
+
+  return (
+    <Fade busy={busy} className="flex flex-col gap-6">
+      {/* stepper + profile chips */}
+      <div className="no-print flex flex-col gap-4">
+        <ol className="flex flex-wrap gap-2.5">
+          {d.stepper.map((s, i) => (
+            <li key={s} className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[14px] font-semibold
+              ${i === 2 ? "bg-navy text-navy-fg dark:bg-hero dark:text-hero-fg" : "border border-line bg-card text-ink"}`}>
+              <span className={`grid h-6 w-6 place-items-center rounded-full text-[12px] ${i === 2 ? "bg-lime text-lime-ink" : "bg-good text-white"}`}>
+                {i === 2 ? "3" : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>}
+              </span>{s}
+            </li>))}
+        </ol>
+        <div className="flex flex-wrap items-center gap-2 text-[14px] text-ink-2">
+          {[d.chipAge(c.age ?? 0, p.yearsVal(rp.years)), d.chipSaved(kzt(c.amount)), d.chipOpv(kzt(cs.monthly)),
+            r.limit == null ? d.chipLossNone : d.chipLoss(r.limit)].map((s) => (
+            <span key={s} className="num rounded-full border border-line bg-card px-3.5 py-1.5">{s}</span>))}
+          <button type="button" onClick={onEdit} className="px-1 text-[14px] font-semibold text-ink underline underline-offset-2">{d.editAnswers}</button>
+        </div>
+      </div>
+
+      {/* main card */}
+      <section className="print-break flex flex-col gap-6 rounded-[28px] border border-line bg-card p-6 shadow-soft sm:p-9">
+        <div className="flex items-center gap-2">
+          <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${STATUS_TONE[decision] ?? "bg-subtle text-ink"}`}>{d.status[decision]}</span>
+          <HelpTip>{d.statusTip[decision]}</HelpTip>
+        </div>
+        <h1 className="display text-[30px] leading-[1.08] sm:text-[44px]">{headline}</h1>
+        {(reasons.length > 0 || none) && (
+          <div className="flex flex-col gap-1.5 text-[16px] leading-[1.55] text-ink-2">
+            {none && <p>{p.infeasibleText(why)}</p>}
+            {reasons.map((s) => <p key={s}>{s}</p>)}
+            {keep && <p>{r.rebalance == null ? p.keepUnknown : r.rebalance.turnover < 1e-9 ? p.keepHeld : p.keepMove(kzt(r.rebalance.amount))}</p>}
+          </div>)}
+        {x && w && r.amounts && (
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+            <div className="flex flex-col gap-3">
+              <FundList funds={r.funds} weights={w} amounts={r.amounts} />
+              {!keep && r.rebalance && r.rebalance.turnover > 0 &&
+                <p className="text-[14px] text-ink-2">{p.moveLine(pct(r.rebalance.turnover, 1), kzt(r.rebalance.amount))}</p>}
+            </div>
+            <ResultTiles x={x} />
+          </div>)}
+      </section>
+
+      {/* if nothing changes vs our variant */}
+      {!keep && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-1.5 rounded-[22px] border border-line bg-card p-6">
+            <span className="text-[13px] font-semibold tracking-[0.05em] text-ink-2 uppercase">{d.ifNothing}</span>
+            <b className="text-[22px] text-ink">{d.allNbk}</b>
+            <span className="text-[16px] text-ink-2">{d.avgLine(pct(nb.expected_return, 1))}</span>
+            <span className={`text-[16px] font-semibold ${nb.real_hist >= 0 ? "text-good" : "text-bad"}`}>{realLine(nb.real_hist)}</span>
+          </div>
+          {x && !none ? (
+            <div className="flex flex-col gap-1.5 rounded-[22px] bg-hero p-6 text-hero-fg">
+              <span className="text-[13px] font-semibold tracking-[0.05em] text-lime uppercase">{d.ours}</span>
+              <b className="text-[22px]">{held.map((h) => names[h.k] ?? h.k).join(" · ")}</b>
+              <span className="text-[16px] text-hero-muted">{d.avgLine(pct(x.expected_return, 1))}</span>
+              <span className={`text-[16px] font-semibold ${x.real_hist >= 0 ? "text-lime" : "text-[#ff9b93]"}`}>{realLine(x.real_hist)}</span>
+            </div>
+          ) : <div className="flex flex-col justify-center gap-1.5 rounded-[22px] bg-hero p-6 text-hero-fg">
+              <span className="text-[13px] font-semibold tracking-[0.05em] text-lime uppercase">{d.ours}</span>
+              <b className="text-[20px]">{d.headlineNone}</b></div>}
+        </div>)}
+
+      {/* why */}
+      {rp.s != null && (
+        <section className="print-break flex flex-col gap-5 rounded-[22px] border border-line bg-card p-6 sm:p-7">
+          <h2 className="text-[22px] font-bold">{d.whyTitle}</h2>
+          <div className="grid gap-5 md:grid-cols-3">
+            <div><b className="text-[16px] text-ink">{d.whyYears(p.yearsVal(rp.years))}</b>
+              <p className="mt-1 text-[15px] leading-[1.55] text-ink-2">{rp.years >= 10 ? d.whyYearsLong : d.whyYearsShort}</p></div>
+            {rp.hcr != null && <div><b className="text-[16px] text-ink">{d.whyAhead(pct(rp.hcr, 0))}</b>
+              <p className="mt-1 text-[15px] leading-[1.55] text-ink-2">{rp.hcr >= 0.5 ? d.whyAheadHigh : d.whyAheadLow}</p></div>}
+            <div><b className="text-[16px] text-ink">{limitText.t}</b>
+              <p className="mt-1 text-[15px] leading-[1.55] text-ink-2">{limitText.d}</p></div>
+          </div>
+          <div className="flex flex-col gap-2">
+            <div className="flex justify-between gap-3 text-[13px] text-ink-2">
+              <span>{d.scaleCalm}</span><b className="text-ink">{d.scaleYou(lw)}</b><span>{d.scaleTop}</span></div>
+            <div className="relative h-2.5 rounded-full bg-gradient-to-r from-[#cfe8f3] to-lime" aria-hidden="true">
+              <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-card bg-navy shadow"
+                style={{ left: `${rp.s * 100}%` }} />
+            </div>
+          </div>
+          <p className="text-[13px] leading-[1.5] text-steel">{p.assumption(kzt(cs.monthly))} {p.byInput}</p>
+        </section>)}
+
+      <Disclaimer />
+
+      {/* what to do next */}
+      <section className="print-break flex flex-col gap-5 rounded-[22px] border border-line bg-card p-6 sm:p-7">
+        <h2 className="text-[22px] font-bold">{keep || none ? d.keepTitle : d.nextTitle}</h2>
+        {keep || none ? (
+          <p className="text-[15px] leading-[1.55] text-ink-2">{keep ? `${r.rebalance == null ? p.keepUnknown : r.rebalance.turnover < 1e-9 ? p.keepHeld : p.keepMove(kzt(r.rebalance.amount))} ${d.recalc}` : d.noneNext}</p>
+        ) : (
+          <ol className="grid gap-5 md:grid-cols-3">
+            {d.nextSteps.map((s, i) => (
+              <li key={s.t} className="flex gap-3">
+                <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-full bg-lime-soft text-[15px] font-bold text-lime-soft-ink">{i + 1}</span>
+                <span><b className="text-[16px] text-ink">{s.t}</b><span className="mt-0.5 block text-[15px] leading-[1.5] text-ink-2">{s.d}</span></span>
+              </li>))}
+          </ol>)}
+        <div className="no-print flex flex-wrap items-center gap-3">
+          <button type="button" className={btn.outline} onClick={() => window.print()}>{d.pdf}</button>
+          <span className="text-[13px] text-steel">{d.pdfNote} {d.timing}</span>
+        </div>
+      </section>
+
+      <section className="no-print flex flex-col gap-3 rounded-[24px] bg-hero p-7 text-hero-fg">
+        <h2 className="text-[22px] font-bold text-hero-fg">{d.notFitTitle}</h2>
+        <p className="text-[16px] text-hero-muted">{d.notFitText}</p>
+        <div><a href="#/strategy/compare" className={btn.cta}>{d.notFitCta}</a></div>
+      </section>
+
+      <Advanced summary={`${d.specialists} · ${d.specialistsLead}`}>
+        <Specialists r={r} />
+      </Advanced>
+    </Fade>);
+}
+
+/** Everything that was on the screen before the redesign, for specialists: formulas, the risk profile, the
+ * comparison table with PASS/FAIL, stresses, filters, recovery, schedule, windows. */
+function Specialists({ r }: { r: R }) {
+  const t = useT();
+  const p = t.ps;
+  const names = useNames();
+  const rp = r.risk_profile;
+  const tv = r.target_volatility;
+  const mono = "rounded-[12px] bg-subtle px-4 py-3 font-mono text-[12px] leading-[1.6] text-ink-2";
+  return <>
+    <Card className="flex flex-col gap-4">
+      <div className="grid gap-3 md:grid-cols-3">
+        <code className={mono}>HCR = PV_C / (S + PV_C) = {num(rp.hcr, 3)}<br />PV_C = {kzt(rp.pv_c)}</code>
+        <code className={mono}>s = min(RC; RT; c(H)) = {num(rp.s, 2)}<br />RC {num(rp.rc, 3)} · RT {num(rp.rt, 2)} · c(H) {num(rp.glide, 3)} · {rp.limited_by.join(", ")}</code>
+        {tv && <code className={mono}>σ_target = σ_min + s·(σ_maxret − σ_min)<br />= {pct(tv.sigma_min, 2)} + {num(rp.s, 2)}·({pct(tv.sigma_maxret, 2)} − {pct(tv.sigma_min, 2)}) = {pct(tv.sigma_target, 2)}</code>}
+      </div>
+      {r.history && <WindowNote d={{ history: r.history }} />}
+      <Table head={p.glideHead} align={["l", "r"]} rows={r.glide_nodes.map(([h, c], i) =>
+        [i === 0 ? `≤ ${h}` : i === r.glide_nodes.length - 1 ? `≥ ${h}` : String(h), num(c, 2)])} />
+      <p className="text-sm text-steel">{p.glideNote}</p>
+      <p className="text-sm text-ink-2">{p.capNote(pct(r.private_cap, 0))}
+        {(r.excluded ?? []).length > 0 && <> {p.closed((r.excluded ?? []).map((x) => names[x.key] ?? x.key).join(", "))}</>}</p>
+    </Card>
+    <Comparison d={r} />
+    <Details d={r} />
+  </>;
+}
+
+export default function Personal() {
+  const { choices: c } = useChoices();
+  const p = useT().ps;
+  const answered = c.rtAnswers.every((a) => a != null);
+  const [view, setView] = useState<"quiz" | "result">(answered ? "result" : "quiz");
+  const [step, setStep] = useState(0);
+  const body = usePersonalRequest();
+  const key = useDebounced(JSON.stringify(body), 300);
+  const q = useAsync(() => (key === "null" ? Promise.resolve(undefined) : api.personal(JSON.parse(key))), [key]);
+  const r = body ? q.data : undefined;
+  const top = useRef<HTMLDivElement>(null);
+  const go = (v: "quiz" | "result", s = step) => {
+    setView(v); setStep(s);
+    requestAnimationFrame(() => top.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const missing = q.error instanceof DataMissing ? q.error : null;
+  const err = missing ? <DataMissingBox e={missing} />
+    : q.error instanceof Refused ? <FieldError>{p.refused} {q.error.message}</FieldError>
+    : q.error ? <ErrorBox error={q.error} /> : null;
+  const showResult = view === "result" && answered && r?.investment_decision
+    && r.investment_decision !== "PAYOUT" && r.investment_decision !== "DATA_MISSING";
+  useEffect(() => { if (view === "result" && body && !answered) setView("quiz"); }, [answered]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div ref={top} className="scroll-mt-24 flex flex-col gap-6">
+      {err}
+      {showResult ? <Result r={r!} busy={q.loading} onEdit={() => go("quiz", 0)} />
+        : view === "result" && !r && !q.error ? <Loading rows={3} />
+        : <Quiz r={r} loading={q.loading} step={step} setStep={(s) => go("quiz", s)} onDone={() => go("result")} />}
+    </div>);
+}
+
+// ---------------------------------------------------------------------------------- specialists (unchanged tables)
 function Verdict({ f, k }: { f: FilterRows | undefined | null; k: typeof FILTERS[number] }) {
   const p = useT().ps;
   if (!f) return <>—</>;
@@ -117,246 +490,7 @@ function Comparison({ d }: { d: R }) {
     </Card>);
 }
 
-/** Main message: the investment decision, why, and what the client actually does with the current split. */
-function Hero({ d }: { d: R }) {
-  const p = useT().ps;
-  const filterNames = p.filterNames;
-  const label = p.decision[d.investment_decision!];
-  if (d.investment_decision === "INFEASIBLE") {
-    const why = d.breach.map((b) => p.breach[b] ?? b).join("; ");
-    return <ResultHero label={label} items={[]}>{p.infeasibleText(why)}</ResultHero>;
-  }
-  const keep = d.investment_decision === "KEEP_ENPF";
-  const x = keep ? d.nbrk_check! : d.selected!;
-  const reasons = (d.decision_reasons ?? []).map((r) => {
-    const [code, detail] = r.split(":");
-    if (keep) return p.keepText[code] ?? code;
-    return p.reason(code, detail ? (filterNames[detail] ?? detail) : null);
-  });
-  return (
-    <ResultHero label={label} items={[
-      { label: p.heroReturn, value: pct(x.expected_return, 2), strong: true },
-      { label: p.heroVol, value: pct(x.volatility, 2) },
-      { label: p.heroReal, value: pct(x.real_hist, 2, true) },
-    ]}>
-      {reasons.map((r, i) => <p key={i} className={i ? "mt-2" : ""}>{r}</p>)}
-      {keep && <p className="mt-2">{d.rebalance == null ? p.keepUnknown
-        : d.rebalance.turnover < 1e-9 ? p.keepHeld : p.keepMove(kzt(d.rebalance.amount))}</p>}
-      <p className="mt-2 text-[14px] font-normal opacity-90">{p.heroNote}</p>
-    </ResultHero>);
-}
 
-export default function Personal() {
-  const { choices, set } = useChoices();
-  const p = useT().ps;
-  const names = useNames();
-
-  // ---------------------------------------------------------------- step 1: about you (shared session profile)
-  const [rawAge, setRawAge] = useState(choices.age == null ? "" : String(choices.age));
-  const n = Number(rawAge);
-  const ageOk = rawAge !== "" && Number.isInteger(n) && n >= 18 && n <= 100;
-  const typed = choices.incomeMode === "salary" ? choices.salary : choices.opv;
-  const contribOk = !choices.employed || typed > 0;
-  const [useCurrent, setUseCurrent] = useState(false);
-  const [current, setCurrent] = useState<Record<string, number>>({ NBRK: 100 });
-
-  // ---------------------------------------------------------------- step 2: preferences
-  const [answers, setAnswers] = useState<(number | null)[]>([null, null, null]);
-  const [limit, setLimit] = useState<number | null>(null);
-  const [nbrkMode, setNbrkMode] = useState<"auto" | "manual">("auto");
-  const [nbrk, setNbrk] = useState(25);
-  const answered = answers.every((a) => a != null);
-
-  const [step, setStep] = useState(1);
-  const ready = ageOk && choices.amount >= 0 && contribOk;
-  const body: PersonalIn | null = ready ? {
-    objective: "personal", age: n, sex: choices.sex, amount: choices.amount, income_mode: choices.incomeMode,
-    contribution: choices.opv, salary: choices.salary, still_employed: choices.employed,
-    rt_answers: answered ? (answers as number[]) : null, limit, nbrk_mode: nbrkMode, nbrk,
-    current_weights: useCurrent ? current : null,
-  } : null;
-  const key = useDebounced(JSON.stringify(body), 300);
-  const q = useAsync(() => (key === "null" ? Promise.resolve(undefined) : api.personal(JSON.parse(key))), [key]);
-  const d = ready ? q.data : undefined;
-  const refs = [useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
-  const go = (next: number) => {
-    setStep(next);
-    requestAnimationFrame(() => refs[next - 1].current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
-  useEffect(() => { if (!ready && step > 1) setStep(1); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!answered && step > 2) setStep(2); }, [answered]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const rp = d?.risk_profile;
-  const cs = d?.contribution_summary;
-  const stop = d?.investment_decision === "PAYOUT" || d?.investment_decision === "DATA_MISSING";
-  const missing = q.error instanceof DataMissing ? q.error : null;
-  const err = missing ? <DataMissingBox e={missing} />
-    : q.error instanceof Refused ? <FieldError>{p.refused} {q.error.message}</FieldError>
-    : q.error ? <ErrorBox error={q.error} /> : null;
-  const excluded = d?.excluded ?? [];
-
-  return (
-    <div className="flex flex-col gap-6">
-      {/* ------------------------------------------------------------ 1 · about you */}
-      <div ref={refs[0]} className="scroll-mt-24">
-        <Card className="flex flex-col gap-5">
-          <StepTitle n="1" title={p.p1Title} lead={p.p1Lead} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="ps-age" className="text-sm font-medium text-steel">{p.age}</label>
-              <input id="ps-age" type="number" inputMode="numeric" min={18} max={100} value={rawAge} placeholder="18–100"
-                aria-invalid={rawAge !== "" && !ageOk}
-                onChange={(e) => {
-                  setRawAge(e.target.value);
-                  const v = Number(e.target.value);
-                  set({ age: e.target.value !== "" && Number.isInteger(v) && v >= 18 && v <= 100 ? v : null });
-                }}
-                className={`num min-h-11 rounded-ui bg-card px-3 text-base text-ink ${rawAge !== "" && !ageOk ? "border-2 border-bad" : "border border-line"}`} />
-              {rawAge !== "" && !ageOk && <FieldError>{p.ageErr}</FieldError>}
-            </div>
-            <SelectField label={p.sex} value={choices.sex} onChange={(v) => set({ sex: v as typeof choices.sex })}
-              options={[{ value: "male", label: p.male }, { value: "female", label: p.female }, { value: "unspecified", label: p.sexNone }]} />
-            <NumberField money label={p.savings} suffix="₸" value={choices.amount} min={0}
-              onChange={(v) => Number.isFinite(v) && v >= 0 && set({ amount: v })} />
-            <Segmented label={p.employed} value={choices.employed ? "yes" : "no"}
-              options={[{ value: "yes", label: p.yes }, { value: "no", label: p.no }]}
-              onChange={(v) => set({ employed: v === "yes" })} />
-            {choices.employed ? <>
-              <Segmented label={p.incomeMode} value={choices.incomeMode}
-                options={[{ value: "opv", label: p.modeOpv }, { value: "salary", label: p.modeSalary }]}
-                onChange={(v) => set({ incomeMode: v })} />
-              {choices.incomeMode === "opv"
-                ? <NumberField money label={p.opv} suffix="₸" value={choices.opv} min={0}
-                    error={choices.opv > 0 ? null : p.needContribution} onChange={(v) => set({ opv: v })} />
-                : <NumberField money label={p.salary} suffix="₸" value={choices.salary} min={0} help={p.salaryHelp}
-                    error={choices.salary > 0 ? null : p.needContribution} onChange={(v) => set({ salary: v })} />}
-            </> : <p className="self-end text-sm text-steel">{p.notWorking}</p>}
-          </div>
-          <Fade busy={q.loading && ready} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Tile label={p.tYears} value={rp && !stop ? p.yearsVal(rp.years) : "—"} />
-            <Tile label={p.tRetire} value={d ? String(d.retirement.retire_age) : "—"} />
-            <Tile label={p.tOpv} value={cs ? kzt(cs.monthly) : "—"} />
-            <Tile label={p.tYear} value={cs ? kzt(cs.annual) : "—"} />
-          </Fade>
-          {cs?.capped && cs.cap != null && <p className="text-sm text-warn">{p.capWarn(kzt(cs.cap))}</p>}
-          {d?.retirement.sex_assumed && <p className="text-xs text-steel">{p.sexNote(d.retirement.retire_age)}</p>}
-          {d?.investment_decision === "PAYOUT" && (
-            <div role="status" className="rounded-ui border border-l-4 border-line border-l-warn bg-card p-5">
-              <div className="mb-2"><Badge tone="warn">{p.payoutTitle}</Badge></div>
-              <p className="text-[15px] text-ink">{p.payoutText(d.retirement.retire_age)}</p>
-            </div>)}
-          {d?.investment_decision === "DATA_MISSING" && (
-            <div role="status" className="rounded-ui border border-l-4 border-line border-l-warn bg-card p-5">
-              <div className="mb-2"><Badge tone="warn">{p.noDataTitle}</Badge></div>
-              <p className="text-[15px] text-ink">{p.noDataText}</p>
-            </div>)}
-          <Fold summary={p.currentTitle}>
-            <div className="flex flex-col gap-3">
-              <p className="text-sm text-steel">{p.currentLead}</p>
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input type="checkbox" checked={useCurrent} onChange={(e) => setUseCurrent(e.target.checked)} />{p.currentUse}
-              </label>
-              {useCurrent && <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {(d?.funds ?? ["NBRK", "HF", "CENTRAS", "BCC", "ALATAU"]).map((k) => (
-                  <NumberField key={k} label={names[k] ?? k} suffix="%" value={current[k] ?? 0} min={0} max={100}
-                    onChange={(v) => Number.isFinite(v) && v >= 0 && setCurrent({ ...current, [k]: v })} />))}
-              </div>}
-              {useCurrent && q.error instanceof Refused && q.error.code === "current_weights" && <FieldError>{p.currentErr}</FieldError>}
-            </div>
-          </Fold>
-          <p className="text-xs text-steel">{p.byInput}</p>
-          {ready && err}
-          <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-4">
-            <a className={secondary} href="#/strategy/compare">{p.compareSelf}</a>
-            <button type="button" className={primary} disabled={!d || stop} onClick={() => go(2)}>{p.next}</button>
-          </div>
-        </Card>
-      </div>
-
-      {/* ------------------------------------------------------------ 2 · preferences */}
-      {step >= 2 && d && rp && !stop && (
-        <div ref={refs[1]} className="scroll-mt-24">
-          <Card className="flex flex-col gap-6">
-            <StepTitle n="2" title={p.p2Title} />
-            {p.rtQs.map((x, i) => (
-              <Question key={i} q={x.q} answers={x.a} value={answers[i]}
-                onChange={(v) => setAnswers(answers.map((a, j) => (j === i ? v : a)))} />))}
-            <div className="flex flex-col gap-2">
-              <h3 className="text-[17px] font-medium text-ink">{p.lossQ}</h3>
-              <p className="text-[15px] leading-relaxed text-ink-2">{p.lossLead}</p>
-              <LossPicker value={limit} onChange={setLimit} examples={d.limit_examples} amount={choices.amount} />
-              {limit === 0 && <p className="text-sm text-steel">{p.lossZeroNote}</p>}
-            </div>
-            <div className="flex flex-col gap-3">
-              <h3 className="text-[17px] font-medium text-ink">{p.nbrkQ}</h3>
-              <div className="flex flex-wrap items-end gap-4">
-                <Segmented label={p.nbrkQ} value={nbrkMode}
-                  options={[{ value: "auto", label: p.nbrkAuto }, { value: "manual", label: p.nbrkManual }]}
-                  onChange={setNbrkMode} />
-                {nbrkMode === "manual" && <div className="w-40"><SelectField label={p.nbrkShare} value={String(nbrk)}
-                  onChange={(v) => setNbrk(Number(v))} options={PRESETS.map((x) => ({ value: String(x), label: share(x) }))} /></div>}
-              </div>
-              <p className="text-sm text-steel">{nbrkMode === "auto" ? p.nbrkAutoNote : p.nbrkManualNote}</p>
-            </div>
-            {rp.hcr != null && rp.saved_share != null && <CapitalBar hcr={rp.hcr} saved={rp.saved_share} />}
-            <div className="flex flex-col gap-1 rounded-ui bg-subtle px-4 py-3">
-              <h3 className="text-[15px] font-semibold text-ink">{p.sTitle}</h3>
-              {rp.s == null ? <p className="text-sm text-steel">{p.rtNeed}</p> : <>
-                <p className="num text-[15px] text-ink">{p.sValue(num(rp.s, 2))}</p>
-                <p className="text-sm text-ink-2">{rp.limited_by.map((k) => p.sLimited[k]).join("; ")}</p>
-                <p className="text-xs text-steel">{p.sNote}</p>
-              </>}
-            </div>
-            <Fold summary={p.advProfile}>
-              <div className="flex flex-col gap-4">
-                <Table head={["", ""]} align={["l", "r"]} rows={[
-                  [p.pvcLabel, kzt(rp.pv_c)], [p.hcrLabel, num(rp.hcr, 3)], [p.rcLabel, num(rp.rc, 3)],
-                  [p.rtLabel, num(rp.rt, 2)], [p.glideLabel, num(rp.glide, 3)]]} />
-                <Table head={p.glideHead} align={["l", "r"]} rows={d.glide_nodes.map(([h, c], i) =>
-                  [i === 0 ? `≤ ${h}` : i === d.glide_nodes.length - 1 ? `≥ ${h}` : String(h), num(c, 2)])} />
-                <p className="text-sm text-steel">{p.glideNote}</p>
-                {d.target_volatility && <p className="num text-sm text-ink-2"><b className="font-medium text-ink">{p.scaleTitle}: </b>
-                  {p.scaleRow(pct(d.target_volatility.sigma_min, 2), pct(d.target_volatility.sigma_target, 2),
-                    pct(d.target_volatility.sigma_maxret, 2))}</p>}
-                <p className="text-sm text-ink-2">{p.capNote(pct(d.private_cap, 0))}</p>
-                {excluded.length > 0 && <p className="text-sm text-steel">{p.closed(excluded.map((x) => names[x.key] ?? x.key).join(", "))}</p>}
-              </div>
-            </Fold>
-            <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-4">
-              <button type="button" className={secondary} onClick={() => go(1)}>{p.editProfile}</button>
-              <button type="button" className={primary} disabled={!answered || !d.investment_decision} onClick={() => go(3)}>{p.showPortfolio}</button>
-            </div>
-          </Card>
-        </div>)}
-
-      {/* ------------------------------------------------------------ 3 · portfolio */}
-      {step >= 3 && d && d.investment_decision && !stop && (
-        <div ref={refs[2]} className="scroll-mt-24 flex flex-col gap-4">
-          <StepTitle n="3" title={p.p3Title} />
-          <Fade busy={q.loading} className="flex flex-col gap-4">
-            <Hero d={d} />
-            {d.history && <WindowNote d={{ history: d.history }} />}
-            {d.weights && d.amounts && <Weights d={d} amount={choices.amount} />}
-            {d.rebalance && d.investment_decision !== "KEEP_ENPF" && d.rebalance.turnover > 0 &&
-              <p className="text-sm text-ink-2">{p.moveLine(pct(d.rebalance.turnover, 1), kzt(d.rebalance.amount))}</p>}
-            <Comparison d={d} />
-            {cs && <Card><p className="text-[15px] leading-relaxed text-ink-2">{p.assumption(kzt(cs.monthly))}</p></Card>}
-            <p className="text-xs text-steel">{p.byInput}</p>
-            <div className="flex flex-wrap gap-3">
-              <button type="button" className={secondary} onClick={() => go(1)}>{p.editProfile}</button>
-              <a className={secondary} href="#/strategy/compare">{p.compareSelf}</a>
-            </div>
-            <Advanced summary={p.advanced}>
-              <Details d={d} />
-            </Advanced>
-          </Fade>
-        </div>)}
-      {ready && !d && !q.error && <Loading rows={2} />}
-    </div>
-  );
-}
-
-/** Everything for specialists: stresses, filters PASS/FAIL, recovery, schedule, versions. */
 function Details({ d }: { d: R }) {
   const p = useT().ps;
   const names = useNames();

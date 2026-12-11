@@ -4,9 +4,8 @@ import { api, type Point, type Risk as R, type RiskFund } from "../api";
 import { AccentCard, Advanced, Card, ErrorBox, Formula, InfoTip, Loading, PageHeader } from "../components/ui";
 import { kzt, month, monthShort, pct, pp } from "../format";
 import { useNames, useT } from "../i18n";
-import { useEntities } from "../entities";
+import { ChartPanel, GlowDefs, PillTip, useChart } from "../components/chart";
 import { useAsync, useChoices, useSelection } from "../state";
-import { useTheme } from "../theme";
 import { Controls } from "./Overview";
 
 const LEVEL_COLOUR = ["var(--c-seafoam)", "var(--c-steel)", "var(--c-warn)"];
@@ -39,15 +38,14 @@ function RiskScale({ data, labels }: { data: R; labels: Record<string, string> }
 }
 
 function Rolling({ title, a, b, labels, fmt , keys }: { title: string; a: Point[]; b: Point[]; labels: [string, string]; fmt: (v: number) => string ; keys: [string, string] }) {
-  const { colors } = useTheme();
-  const { colour } = useEntities();
+  const c = useChart();
+  const colour = c.colour;
   const rows = useMemo(() => {
     const m: Record<string, Record<string, number | string>> = {};
     for (const p of a) (m[p.month] ??= { month: p.month }).a = p.value;
     for (const p of b) (m[p.month] ??= { month: p.month }).b = p.value;
     return Object.values(m).sort((x, y) => String(x.month).localeCompare(String(y.month)));
   }, [a, b]);
-  const axis = { stroke: colors.grid, tick: { fill: colors.text, fontSize: 12 }, tickLine: false };
   // Layout only: round tick steps (1%, 2%, 2.5%, 5%, 10%) so the axis reads 0%, 2%, 4%, 6% — never 0, 2, 3, 5, 6
   const { ticks, domain } = useMemo(() => {
     const vals = [...a, ...b].map((p) => p.value);
@@ -59,28 +57,22 @@ function Rolling({ title, a, b, labels, fmt , keys }: { title: string; a: Point[
     return { ticks: out, domain: [from, to] as [number, number] };
   }, [a, b]);
   return (
-    <figure className="m-0 min-w-0">
-      <figcaption className="mb-2 text-sm font-medium text-ink">{title}</figcaption>
+    <ChartPanel title={<span className="text-[15px]">{title}</span>}
+      legend={[0, 1].map((i) => ({ label: labels[i], colour: colour(keys[i]), dashed: i === 1, width: i ? 2.6 : 3 }))}>
       <ResponsiveContainer width="100%" height={220}>
         <LineChart data={rows} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke={colors.grid} />
-          <XAxis dataKey="month" {...axis} tickFormatter={monthShort} minTickGap={36} />
-          <YAxis {...axis} tickFormatter={fmt} width={46} ticks={ticks} domain={domain} />
-          <ReferenceLine y={0} stroke={colors.text} />
-          <Tooltip contentStyle={{ background: "var(--c-card)", border: "1px solid var(--c-line)", borderRadius: 8, fontSize: 12 }}
-            labelFormatter={(m) => month(String(m))} formatter={(v: number, k: string) => [fmt(v), k === "a" ? labels[0] : labels[1]]} />
-          <Line dataKey="a" stroke={colour(keys[0])} strokeWidth={2.2} dot={false} isAnimationActive={false} />
-          <Line dataKey="b" stroke={colour(keys[1])} strokeWidth={2.6} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+          <GlowDefs id="glow-risk" />
+          <CartesianGrid {...c.grid} />
+          <XAxis dataKey="month" {...c.axis} tickFormatter={monthShort} minTickGap={36} />
+          <YAxis {...c.axis} tickFormatter={fmt} width={46} ticks={ticks} domain={domain} />
+          <ReferenceLine y={0} stroke={c.zero} />
+          <Tooltip cursor={c.cursor} content={<PillTip labelFormat={month} valueFormat={(v) => fmt(v)}
+            nameFormat={(k) => (k === "a" ? labels[0] : labels[1])} colourOf={(k) => colour(k === "a" ? keys[0] : keys[1])} />} />
+          <Line type="monotone" dataKey="a" stroke={colour(keys[0])} strokeWidth={3} filter="url(#glow-risk)" dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive={false} />
+          <Line type="monotone" dataKey="b" stroke={colour(keys[1])} strokeWidth={2.6} strokeDasharray="6 4" dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">
-        {[0, 1].map((i) => (
-          <span key={i} className="flex items-center gap-2">
-            <svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={colour(keys[i])}
-              strokeWidth={i ? 2.6 : 2.2} strokeDasharray={i ? "6 4" : undefined} /></svg>{labels[i]}
-          </span>))}
-      </div>
-    </figure>
+    </ChartPanel>
   );
 }
 

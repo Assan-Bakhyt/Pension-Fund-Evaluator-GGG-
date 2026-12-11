@@ -87,6 +87,10 @@ The drill writes `evidence/drill/<file>/` (settings, data problems with line num
 
 Pages not in the menu but served by the app: Forecast (`#/forecast`, scenario) and the Rule Lab (`#/rulelab`, GA2 evidence; also linked in the footer).
 
+## Interface (DECISIONS #65)
+
+Menu: **My strategy** (`#/strategy`: a short quiz, then the result) · **Choose yourself** (`#/strategy/compare`) · Compare · Risk · Funds. The start page is `#/home`. Footer: About data, Rule B1 (`#/strategy/b1`), Rule Lab. Design reference: `docs/DESIGN_SPEC.md` and `docs/*.dc.html`.
+
 ## Personalized Strategy (`#/strategy`, "My strategy")
 
 The Strategy page has three sub-sections (DECISIONS #60): **My strategy** (default), **Compare yourself** (the
