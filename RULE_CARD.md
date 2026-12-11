@@ -1,4 +1,4 @@
-# RULE_CARD.md — B1 (team text, not frozen yet)
+# RULE_CARD.md — B1 (team text, FROZEN 2026-12-11, tag `freeze-w13`)
 
 Scope: the ORIGINAL B1 research rule — pfe.core.strategy, the "B1" block of the Strategy tab, the Rule Lab and the
 evidence pack E1–E8. The Strategy tab calculator (Pension Advisor) follows RULE_CARD_ADVISOR.md
@@ -36,6 +36,9 @@ R5. Timing (information → decision → return)
 Regulatory-constrained conditional rebalancing. Sequence: obtain the published historical data for the previous 24 months; assess risk and expected real return; determine target weights; verify legal permissibility and the need for rebalancing; rebalance or do nothing; holding period; annual reassessment.
 Three clocks: information time (when the data became available), decision time (when the new weights are calculated), execution time (when the transfer is actually completed). The change of company is limited by law: no monthly forced rebalancing, and a new position is never applied to a return that is already known. Between transfers the weights drift with the managers' returns.
 The exact execution delay and the criterion for rebalancing have not yet been approved.
+Note (frozen settings, DECISIONS #55): execution delay = 0 months (weights decided at the close of t are held from t + 1);
+rebalancing criterion = every annual decision is executed whenever its target weights differ from the drifted weights
+(no threshold); no feasible split = Do Nothing (the drifted weights are kept).
 
 R6. Benchmark and why
 100% НБ РК — the main "Do Nothing" scenario. Equal-weight portfolio — tests the benefit of optimization over simple diversification. Global minimum variance — tests the added value of the inflation constraint.

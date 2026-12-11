@@ -164,3 +164,20 @@ def test_backtests_stop_at_the_end_of_validation_while_the_test_is_closed():
     end = evidence.evaluation_end(config.WINDOWS, config.TEST_OPENED)
     assert str(end) == config.WINDOWS["validation"][1]
     assert evidence.strategy_decisions(config.STRATEGY, end)[-1] < end
+
+
+def test_opening_the_test_adds_a_test_window_and_test_trials():
+    """SYNTHETIC: with the test opened, E4 has train, validation, test and all; trial rows include the test sample."""
+    rets = frame(("N", "A", "B"))
+    rf = pd.Series(0.003, index=IDX)
+    windows = {"warmup": ("2020-01", "2021-12"), "train": ("2022-01", "2022-12"),
+               "validation": ("2023-01", "2023-06"), "test": ("2023-07", "2024-12")}
+    cfg = {**config.STRATEGY, "first_decision": "2021-12", "version": "test"}
+    boot = {"block": 6, "draws": 100, "seed": 1, "level": 0.9}
+    closed = evidence.strategy_evidence(rets, PI, rf, "N", cfg, windows, [], config.COSTS, boot)
+    opened = evidence.strategy_evidence(rets, PI, rf, "N", cfg, windows, ["2026-12-11"], config.COSTS, boot)
+    assert [w["window"] for w in closed["blocks"]["E4"]["windows"]] == ["train", "validation", "train+validation"]
+    assert [w["window"] for w in opened["blocks"]["E4"]["windows"]] == ["train", "validation", "test", "all"]
+    assert {t["sample"] for t in closed["trials"]} == {"train", "validation"}
+    assert {t["sample"] for t in opened["trials"]} == {"train", "validation", "test"}
+    assert opened["window"]["end"] == "2024-12" and closed["window"]["end"] == "2023-06"

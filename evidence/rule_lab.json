@@ -23,7 +23,7 @@
     },
     "R5": {
       "title": "Timing (information → decision → return)",
-      "text": "Regulatory-constrained conditional rebalancing. Sequence: obtain the published historical data for the previous 24 months; assess risk and expected real return; determine target weights; verify legal permissibility and the need for rebalancing; rebalance or do nothing; holding period; annual reassessment.\nThree clocks: information time (when the data became available), decision time (when the new weights are calculated), execution time (when the transfer is actually completed). The change of company is limited by law: no monthly forced rebalancing, and a new position is never applied to a return that is already known. Between transfers the weights drift with the managers' returns.\nThe exact execution delay and the criterion for rebalancing have not yet been approved.",
+      "text": "Regulatory-constrained conditional rebalancing. Sequence: obtain the published historical data for the previous 24 months; assess risk and expected real return; determine target weights; verify legal permissibility and the need for rebalancing; rebalance or do nothing; holding period; annual reassessment.\nThree clocks: information time (when the data became available), decision time (when the new weights are calculated), execution time (when the transfer is actually completed). The change of company is limited by law: no monthly forced rebalancing, and a new position is never applied to a return that is already known. Between transfers the weights drift with the managers' returns.\nThe exact execution delay and the criterion for rebalancing have not yet been approved.\nNote (frozen settings, DECISIONS #55): execution delay = 0 months (weights decided at the close of t are held from t + 1);\nrebalancing criterion = every annual decision is executed whenever its target weights differ from the drifted weights\n(no threshold); no feasible split = Do Nothing (the drifted weights are kept).",
       "red": true
     },
     "R6": {
@@ -183,7 +183,7 @@
       "break_even_cost": null
     },
     "E4": {
-      "title": "Sub-windows train, validation and both together: does the result survive?",
+      "title": "Sub-windows train, validation (and test, once opened) and all together: does the result survive?",
       "status": "ok",
       "windows": [
         {

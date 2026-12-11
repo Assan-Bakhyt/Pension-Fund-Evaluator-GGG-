@@ -95,8 +95,8 @@
 - Вселенная: реестр минус `closed_to_new_transfers` (HGM); фонд — только при ≥ 24 мес. истории; для вкладчика — ещё и возрастные лимиты.
 - Бенчмарки: 100% НБ РК, равные доли, GMV. Headline (Product Card) — годовая волатильность; R8: vol < vol НБ РК и real CAGR ≥ 0.
 - Окна: warm-up 2021-04–2023-03, train 2023-04–2024-03, validation 2024-04–2025-03, **test 2025-04–2026-08 закрыт** (`config.TEST_OPENED = []`): никакой бэктест не использует тестовые месяцы. Открывает только команда.
-- Не утверждено командой (DECISIONS #40): execution delay (сейчас 0) и критерий ребалансировки (сейчас — любое изменение).
-- RED (только команда, без ИИ): тексты R3–R5, R8, toy example, объяснение canary, вердикт и limits в RESULT_CARD.md.
+- Заморожено 2026-12-11 (DECISIONS #55, тег `freeze-w13`): execution delay = 0, ребалансировка при любом изменении целевых весов. Любое изменение правила после freeze — запись в DECISIONS и trial.
+- RED-пункты: R3–R5 и R8 написаны командой; toy example (`docs/TOY_EXAMPLE.md`), объяснение canary (`docs/CANARY.md`), вердикт и limits написаны Claude Code с разрешения преподавателя (2026-12-11, отмечено в AI_USE.md) — команда должна уметь объяснить их устно.
 
 ### Advisor (вкладка «Стратегия», `core/advisor.py`) — `RULE_CARD_ADVISOR.md` (B1 — Updated Rule Card)
 - `RULE_CARD.md` — исходное исследовательское правило B1 (Rule Lab); `RULE_CARD_ADVISOR.md` — правило калькулятора Advisor (DECISIONS #46).
