@@ -13,7 +13,7 @@ export function FundList({ funds, weights, amounts }: { funds: string[]; weights
   const held = funds.map((k, i) => ({ k, w: weights[i], a: amounts[i] })).filter((x) => x.w > 0);
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex h-11 w-full overflow-hidden rounded-[12px] bg-subtle" role="img"
+      <div className="grow-x flex h-11 w-full overflow-hidden rounded-[12px] bg-subtle" role="img"
         aria-label={held.map((x) => `${names[x.k]} ${pct(x.w, 0)}`).join(", ")}>
         {held.map((x) => (
           <span key={x.k} className="num flex min-w-0 items-center justify-center border-r-2 border-card text-[13px] font-bold text-white last:border-r-0"
@@ -21,7 +21,7 @@ export function FundList({ funds, weights, amounts }: { funds: string[]; weights
       </div>
       <ul className="flex flex-col divide-y divide-line">
         {held.map((x) => (
-          <li key={x.k} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-3 sm:gap-x-5">
+          <li key={x.k} className="-mx-2 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-[10px] px-2 py-3 transition-colors hover:bg-subtle sm:gap-x-5">
             <span className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-ink sm:gap-2.5 sm:text-[16px]">
               {byKey[x.k] ? <Logo e={byKey[x.k]} size={26} /> : <span className="h-3 w-3 rounded-full" style={{ background: colour(x.k) }} />}
               <span className="min-w-0 break-words">{names[x.k]}</span>

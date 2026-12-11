@@ -82,7 +82,7 @@ function PastChart({ d, title, note }: { d: S["backtest"]; title: string; note?:
           {ORDER.map((k) => {
             const s = style[k];
             return <Line key={k} type="monotone" dataKey={k} stroke={s.stroke} strokeWidth={s.width} strokeDasharray={s.dash}
-              filter={s.glow ? "url(#glow)" : undefined} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} isAnimationActive={false} />;
+              filter={s.glow ? "url(#glow)" : undefined} dot={false} activeDot={{ r: 5, strokeWidth: 0 }} isAnimationActive animationDuration={1100} animationEasing="ease-out" />;
           })}
         </LineChart>
       </ResponsiveContainer>

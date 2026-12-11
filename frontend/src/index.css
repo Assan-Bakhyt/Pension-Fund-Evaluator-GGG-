@@ -141,6 +141,58 @@ html { scroll-behavior: smooth; }
 .skeleton { background: linear-gradient(90deg, var(--c-subtle) 0%, var(--c-line) 50%, var(--c-subtle) 100%);
             background-size: 800px 100%; animation: shimmer 1.4s linear infinite; }
 
+/* ------------------------------------------------------------------------------------------------
+   Motion (DECISIONS #66): hover lift, press, arrow nudge, quiz slides, growing bars, popping choices,
+   tooltips rising in, staggered result blocks. Decoration only; "reduce motion" switches all of it off
+   (the rule right below). */
+.lift { transition: transform .22s cubic-bezier(.2,.7,.2,1), box-shadow .22s ease, background-color .2s, border-color .2s, color .2s, filter .2s; }
+.lift:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(14, 26, 51, .16); }
+.lift:active:not(:disabled) { transform: translateY(0) scale(.97); box-shadow: 0 3px 8px rgba(14, 26, 51, .14); transition-duration: .08s; }
+.lift-card { transition: transform .28s cubic-bezier(.2,.7,.2,1), box-shadow .28s ease, border-color .2s; }
+.lift-card:hover { transform: translateY(-5px); box-shadow: 0 22px 48px rgba(14, 26, 51, .14); }
+.lift-card:active { transform: translateY(-1px); transition-duration: .1s; }
+.lift-sm { transition: transform .2s cubic-bezier(.2,.7,.2,1), box-shadow .2s ease, background-color .2s, border-color .2s; }
+.lift-sm:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(14, 26, 51, .10); }
+.lift-sm:active { transform: scale(.985); transition-duration: .08s; }
+[data-theme="dark"] .lift:hover:not(:disabled), [data-theme="dark"] .lift-card:hover, [data-theme="dark"] .lift-sm:hover
+  { box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+
+/* An arrow inside a link or button moves in its direction on hover */
+.nudge { display: inline-block; transition: transform .25s cubic-bezier(.2,.7,.2,1); }
+.group:hover .nudge, a:hover > .nudge, button:hover > .nudge { transform: translateX(4px); }
+.group:hover .nudge-back, a:hover > .nudge-back { transform: translateX(-4px); }
+
+/* Quiz: the next question slides in from the right, the previous one from the left */
+@keyframes slide-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes slide-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.q-next { animation: slide-right .38s cubic-bezier(.2,.7,.2,1) both; }
+.q-back { animation: slide-left .38s cubic-bezier(.2,.7,.2,1) both; }
+
+/* Bars grow from the left; the risk-scale marker travels to its place */
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.grow-x { transform-origin: left center; animation: grow-x .8s cubic-bezier(.2,.7,.2,1) .1s both; }
+@keyframes from-left { from { left: 0%; } }
+.travel { animation: from-left 1s cubic-bezier(.2,.7,.2,1) .25s both; }
+
+/* A chosen answer pops; a tooltip rises in; a fold's content rises in */
+@keyframes pop { 0% { transform: scale(.55); } 60% { transform: scale(1.15); } 100% { transform: scale(1); } }
+.pop { animation: pop .32s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
+.tip-in { animation: tip-in .18s ease-out both; }
+details[open] > :not(summary) { animation: rise .32s ease-out both; }
+
+/* Result blocks appear one after another */
+.stagger > * { animation: rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.stagger > *:nth-child(2) { animation-delay: .07s; }
+.stagger > *:nth-child(3) { animation-delay: .14s; }
+.stagger > *:nth-child(4) { animation-delay: .21s; }
+.stagger > *:nth-child(5) { animation-delay: .28s; }
+.stagger > *:nth-child(n+6) { animation-delay: .34s; }
+
+/* Home: the big title rises line by line, the quick-estimate card floats in */
+@keyframes float-in { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
+.float-in { animation: float-in .7s cubic-bezier(.2,.7,.2,1) .15s both; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }

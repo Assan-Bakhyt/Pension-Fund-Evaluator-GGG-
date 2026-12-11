@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { api, DataMissing, isFeasible, Refused, type Advisor as A, type AdvisorBreach, type AdvisorFeasible,
   type AdvisorIn, type AdvisorObjective } from "../api";
 import { RuleCard } from "./RuleLab";
-import { Advanced, Badge, btn, Card, Disclaimer, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField, Range,
+import { Advanced, Arrowed, Badge, btn, Card, Disclaimer, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField, Range,
   SelectField, Table } from "../components/ui";
 import { FundList } from "../components/funds";
 import { StatusReason, useEntities } from "../entities";
@@ -257,9 +257,9 @@ function GoalPicker({ value, onChange }: { value: AdvisorObjective; onChange: (v
           const on = value === o;
           return (
             <button key={o} type="button" role="radio" aria-checked={on} onClick={() => onChange(o)}
-              className={`flex flex-col items-start gap-2 rounded-[18px] border-[1.5px] p-4 text-left transition
+              className={`lift-sm flex flex-col items-start gap-2 rounded-[18px] border-[1.5px] p-4 text-left
                 ${on ? "border-navy bg-navy text-navy-fg dark:border-lime dark:bg-hero dark:text-hero-fg" : "border-line bg-card text-ink hover:border-steel"}`}>
-              <span aria-hidden="true" className={`grid h-10 w-10 place-items-center rounded-[12px] ${on ? "bg-lime text-lime-ink" : "bg-subtle text-ink-2"}`}>
+              <span aria-hidden="true" className={`grid h-10 w-10 place-items-center rounded-[12px] ${on ? "pop bg-lime text-lime-ink" : "bg-subtle text-ink-2"}`}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{GOAL_ICONS[o]}</svg>
               </span>
               <span className="flex flex-wrap items-center gap-1.5 text-[16px] leading-snug font-bold">{d.strategies[o].name}
@@ -454,7 +454,7 @@ export default function Advisor() {
   return (
     <section className="flex flex-col gap-7" aria-label={ds.selfTitle}>
       <div className="flex flex-col gap-3">
-        <a href="#/strategy" className="w-fit text-[14px] font-semibold text-ink no-underline hover:underline">{ds.selfBack}</a>
+        <a href="#/strategy" className="group w-fit text-[14px] font-semibold text-ink no-underline"><Arrowed>{ds.selfBack}</Arrowed></a>
         <h1 className="display text-[36px] leading-[1.05] sm:text-[50px]">{ds.selfTitle}</h1>
         <p className="max-w-[680px] text-[18px] leading-[1.55] text-ink-2">{ds.selfLead}</p>
       </div>
@@ -522,7 +522,7 @@ export default function Advisor() {
           <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={ds.nbkShare}>
             {presets.map((v) => (
               <button key={v} type="button" role="radio" aria-checked={s.nbrk === v} onClick={() => setS({ ...s, nbrk: v })}
-                className={`num min-h-12 min-w-[68px] rounded-full border-[1.5px] px-5 text-[16px] font-semibold transition
+                className={`lift-sm num min-h-12 min-w-[68px] rounded-full border-[1.5px] px-5 text-[16px] font-semibold
                   ${s.nbrk === v ? "border-navy bg-navy text-navy-fg dark:border-lime dark:bg-hero dark:text-hero-fg" : "border-line bg-card text-ink hover:border-steel"}`}>{share(v)}</button>))}
             {!presets.includes(s.nbrk) && <span className="num self-center text-[14px] text-ink-2">{share(s.nbrk)}</span>}
           </div>

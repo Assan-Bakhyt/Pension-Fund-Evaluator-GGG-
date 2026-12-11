@@ -3,7 +3,7 @@
 // answers yet); nothing is computed here. The profile typed here is the shared session profile (state.tsx).
 import { useState } from "react";
 import { api } from "../api";
-import { btn, Disclaimer, NumberField } from "../components/ui";
+import { Arrowed, btn, Disclaimer, NumberField } from "../components/ui";
 import { month, pct } from "../format";
 import { useT } from "../i18n";
 import { useAsync, useChoices, useDebounced, usePersonalRequest } from "../state";
@@ -30,7 +30,7 @@ function QuickEstimate() {
   const rp = r?.risk_profile;
   const payout = r?.investment_decision === "PAYOUT";
   return (
-    <div className="flex w-full max-w-[480px] flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-card p-6 shadow-lift sm:p-7">
+    <div className="float-in flex w-full max-w-[480px] flex-col gap-4 rounded-[var(--radius-card)] border border-line bg-card p-6 shadow-lift sm:p-7">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[17px] font-bold text-ink">{d.quickTitle}</span>
         <span className="rounded-full bg-subtle px-2.5 py-1 text-xs text-ink-2">{d.quickAsOf(month(meta.as_of))}</span>
@@ -60,10 +60,10 @@ function QuickEstimate() {
           <div className="flex justify-between gap-3 text-[15px]"><span>{d.quickAhead}</span>
             <b className="num text-ink dark:text-lime-soft-ink">{rp?.hcr != null ? pct(rp.hcr, 0) : "—"}</b></div>
           <div className="flex h-2 overflow-hidden rounded-full bg-card" aria-hidden="true">
-            <span className="rounded-full bg-good" style={{ width: `${(rp?.hcr ?? 0) * 100}%` }} /></div>
+            <span className="rounded-full bg-good transition-[width] duration-700 ease-out" style={{ width: `${(rp?.hcr ?? 0) * 100}%` }} /></div>
           {rp?.hcr != null && <span className="text-xs">{rp.hcr >= 0.5 ? d.quickAheadNote(pct(rp.hcr, 0)) : d.quickAheadNoteLow(pct(rp.hcr, 0))}</span>}
         </div>)}
-      <a href="#/strategy" className={btn.cta}>{d.quickCta}</a>
+      <a href="#/strategy" className={btn.cta}><Arrowed>{d.quickCta}</Arrowed></a>
     </div>);
 }
 
@@ -93,23 +93,23 @@ export default function Home() {
       <section className="bg-subtle/70 px-4 py-16 sm:px-8 dark:bg-card/40">
         <div className="mx-auto flex max-w-[1176px] flex-col gap-8">
           <h2 className="display text-[34px] sm:text-[40px]">{d.howTitle}</h2>
-          <ol className="grid gap-5 md:grid-cols-3">
+          <ol className="stagger grid gap-5 md:grid-cols-3">
             {d.howSteps.map((s, i) => (
-              <li key={s.t} className="flex flex-col gap-2.5 rounded-[20px] bg-card p-6 shadow-soft">
+              <li key={s.t} className="lift-card flex flex-col gap-2.5 rounded-[20px] bg-card p-6 shadow-soft">
                 <span className="num grid h-10 w-10 place-items-center rounded-full bg-navy font-bold text-lime dark:bg-hero">{i + 1}</span>
                 <h3 className="text-[20px] font-bold">{s.t}</h3>
                 <p className="leading-[1.55] text-ink-2">{s.d}</p>
               </li>))}
           </ol>
           <div className="grid gap-5 md:grid-cols-2">
-            <a href="#/strategy" className="flex flex-col gap-2.5 rounded-[20px] bg-hero p-7 text-hero-fg no-underline transition hover:brightness-110">
+            <a href="#/strategy" className="group lift-card flex flex-col gap-2.5 rounded-[20px] bg-hero p-7 text-hero-fg no-underline">
               <span className="text-[13px] font-semibold tracking-[0.06em] text-lime uppercase">{d.entryMine.kicker}</span>
-              <span className="text-[24px] font-bold">{d.entryMine.title}</span>
+              <span className="text-[24px] font-bold"><Arrowed>{d.entryMine.title}</Arrowed></span>
               <span className="leading-[1.55] text-hero-muted">{d.entryMine.text}</span>
             </a>
-            <a href="#/strategy/compare" className="flex flex-col gap-2.5 rounded-[20px] border border-line bg-card p-7 text-ink no-underline transition hover:border-ink">
+            <a href="#/strategy/compare" className="group lift-card flex flex-col gap-2.5 rounded-[20px] border border-line bg-card p-7 text-ink no-underline hover:border-ink">
               <span className="text-[13px] font-semibold tracking-[0.06em] text-ink-2 uppercase">{d.entrySelf.kicker}</span>
-              <span className="text-[24px] font-bold">{d.entrySelf.title}</span>
+              <span className="text-[24px] font-bold"><Arrowed>{d.entrySelf.title}</Arrowed></span>
               <span className="leading-[1.55] text-ink-2">{d.entrySelf.text}</span>
             </a>
           </div>
@@ -118,9 +118,9 @@ export default function Home() {
 
       <section className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 px-4 pt-16 pb-6 sm:px-8">
         <h2 className="display text-[34px] sm:text-[40px]">{d.plainTitle}</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {d.plain.map((x) => (
-            <div key={x.t} className="flex flex-col gap-2 rounded-[20px] border border-line bg-card p-6">
+            <div key={x.t} className="lift-card flex flex-col gap-2 rounded-[20px] border border-line bg-card p-6">
               <b className="text-[18px] text-ink">{x.t}</b>
               <span className="leading-[1.55] text-ink-2">{x.d}</span>
             </div>))}
