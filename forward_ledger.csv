@@ -1,0 +1,2 @@
+date,data_through,signal,position,commit_hash,rule_version,status,position_since,next_decision,real_return_est,note
+2026-12-11,2026-09,BCC=0.7317;CENTRAS=0.2662;HF=0.0021,CENTRAS=0.5548;BCC=0.3830;HF=0.0622,c7b97ae2a1f3329dea3190309b2443e2238f25c7,B1-v1,FEASIBLE,2026-04,2027-03,0.010499,first row at the freeze (tag freeze-w13)
