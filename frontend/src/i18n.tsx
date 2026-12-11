@@ -61,7 +61,7 @@ const en = {
     } as Record<string, string>,
   },
   shell: {
-    nav: { strategy: "Strategy", personal: "Personal strategy", overview: "Compare", mix: "Pension mix", risk: "Risk", composition: "Portfolios", forecast: "Forecast", rulelab: "Rule Lab", data: "About data" } as Record<string, string>,
+    nav: { strategy: "Strategy", overview: "Compare", mix: "Pension mix", risk: "Risk", composition: "Portfolios", forecast: "Forecast", rulelab: "Rule Lab", data: "About data" } as Record<string, string>,
     navAria: "Sections", langAria: "Interface language",
     toLight: "Switch to light theme", toDark: "Switch to dark theme", light: "Light theme", dark: "Dark theme",
     capsule: (s: string, e: string, n: number) => `OFFLINE CACHE • WINDOW: ${s} – ${e} • TRIALS: ${n}`,
@@ -648,7 +648,7 @@ const ru: Dict = {
     },
   },
   shell: {
-    nav: { strategy: "Стратегия", personal: "Персональная стратегия", overview: "Сравнение", mix: "Пенсионный микс", risk: "Риск", composition: "Портфели", forecast: "Прогноз", rulelab: "Rule Lab", data: "О данных" },
+    nav: { strategy: "Стратегия", overview: "Сравнение", mix: "Пенсионный микс", risk: "Риск", composition: "Портфели", forecast: "Прогноз", rulelab: "Rule Lab", data: "О данных" },
     navAria: "Разделы", langAria: "Язык интерфейса",
     toLight: "Включить светлую тему", toDark: "Включить тёмную тему", light: "Светлая тема", dark: "Тёмная тема",
     capsule: (s, e, n) => `ОФЛАЙН-КЭШ • ОКНО: ${s} – ${e} • ИСПЫТАНИЙ: ${n}`,
@@ -1232,7 +1232,7 @@ const kk: Dict = {
     },
   },
   shell: {
-    nav: { strategy: "Стратегия", personal: "Жеке стратегия", overview: "Салыстыру", mix: "Зейнетақы миксі", risk: "Тәуекел", composition: "Портфельдер", forecast: "Болжам", rulelab: "Rule Lab", data: "Деректер туралы" },
+    nav: { strategy: "Стратегия", overview: "Салыстыру", mix: "Зейнетақы миксі", risk: "Тәуекел", composition: "Портфельдер", forecast: "Болжам", rulelab: "Rule Lab", data: "Деректер туралы" },
     navAria: "Бөлімдер", langAria: "Интерфейс тілі",
     toLight: "Жарық тақырыпқа ауысу", toDark: "Қараңғы тақырыпқа ауысу", light: "Жарық тақырып", dark: "Қараңғы тақырып",
     capsule: (s, e, n) => `ОФЛАЙН КЭШ • КЕЗЕҢ: ${s} – ${e} • СЫНАҚТАР: ${n}`,

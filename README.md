@@ -87,9 +87,11 @@ The drill writes `evidence/drill/<file>/` (settings, data problems with line num
 
 Pages not in the menu but served by the app: Forecast (`#/forecast`, scenario) and the Rule Lab (`#/rulelab`, GA2 evidence; also linked in the footer).
 
-## Personalized Strategy (`#/personal`)
+## Personalized Strategy (`#/strategy`, "My strategy")
 
-A separate tab: about you → preferences (three risk questions, loss limit, NBK share auto/manual) → portfolio with a
+The Strategy page has three sub-sections (DECISIONS #60): **My strategy** (default), **Compare yourself** (the
+calculator with five objectives, `#/strategy/compare`) and **Rule B1** (research rule and backtest, `#/strategy/b1`).
+My strategy: about you → preferences (three risk questions, loss limit, NBK share auto/manual) → portfolio with a
 decision (TRANSFER / TRANSFER_CAUTION / KEEP_ENPF / INFEASIBLE), the comparison with 100% NBK and, under "More
 details", stresses, filters PASS/FAIL and recovery. Core `src/pfe/core/profile.py`, API `POST /api/advisor` with
 `objective: "personal"`, parameters `config/advisor_demo.json` → `personal`, method docs/METHODS.md §P, decisions
@@ -98,9 +100,9 @@ details", stresses, filters PASS/FAIL and recovery. Core `src/pfe/core/profile.p
 ## Pension Advisor Kazakhstan 2.0
 
 После установки зависимостей (`python -m pip install -r requirements.txt`) запустите
-`python app.py` и откройте `http://127.0.0.1:8000`. Новый калькулятор доступен
-в существующей вкладке «Стратегия». Результаты прежней модели доступны там же
-в раскрываемом блоке B1.
+`python app.py` и откройте `http://127.0.0.1:8000`. Калькулятор доступен
+во вкладке «Стратегия», подраздел «Сравнить самому». Результаты прежней модели — в подразделе
+«Правило B1».
 
 Экспертные стресс-шоки (таблица R7 карточки) и значения ползунков по умолчанию
 находятся в `config/advisor_demo.json`. Доходности, риск и доли USD берутся из

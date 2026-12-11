@@ -1,6 +1,6 @@
 // Strategy B1 (RULE_CARD.md): today's recommended split between ENPF/NBK and private managers, and how the same
 // rule did on past months. Every number comes from /api/strategy (pfe.core.strategy); nothing is computed here.
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Strategy as S } from "../api";
 import { Advanced, Card, ErrorBox, Fade, Loading, PageHeader, ResultHero, StepTitle, Table } from "../components/ui";
@@ -10,6 +10,7 @@ import { useNames, useT } from "../i18n";
 import { useAsync, useChoices, useDebounced } from "../state";
 import { useTheme } from "../theme";
 import Advisor from "./Advisor";
+import Personal from "./Personal";
 
 const ORDER = ["strategy", "benchmark", "equal", "gmv"] as const;
 
@@ -110,8 +111,42 @@ function Check({ ok, children }: { ok: boolean; children: string }) {
     </li>);
 }
 
-export default function Strategy() {
-  const { meta, choices } = useChoices();
+export const SUBS = ["mine", "compare", "b1"] as const;
+export type Sub = typeof SUBS[number];
+
+/** The Strategy menu item (DECISIONS #60): one page, three sub-sections that share the client profile.
+ * "mine" = Personalized Strategy (default), "compare" = the Advisor calculator with the five objectives,
+ * "b1" = the research rule B1 and its backtest. A sub-section stays mounted once opened, so its answers survive
+ * switching back and forth. URLs: #/strategy, #/strategy/compare, #/strategy/b1. */
+export default function Strategy({ sub }: { sub: string }) {
+  const { meta } = useChoices();
+  const t = useT();
+  const active: Sub = (SUBS as readonly string[]).includes(sub) ? sub as Sub : "mine";
+  const [seen, setSeen] = useState<Set<Sub>>(() => new Set([active]));
+  useEffect(() => { setSeen((s) => (s.has(active) ? s : new Set([...s, active]))); }, [active]);
+  const lead = { mine: t.ps.lead, compare: t.adv.lead, b1: t.st.lead(t.common.bench) }[active];
+  return (
+    <>
+      <PageHeader eyebrow={t.st.eyebrow(month(meta.as_of))} title={t.st.title} lead={lead} />
+      <nav aria-label={t.ps.tabsAria} className="no-scrollbar -mt-2 flex gap-1 overflow-x-auto border-b border-line">
+        {SUBS.map((s) => (
+          <a key={s} href={s === "mine" ? "#/strategy" : `#/strategy/${s}`} aria-current={s === active ? "page" : undefined}
+            className={`-mb-px flex min-h-11 items-center border-b-2 px-4 text-[15px] whitespace-nowrap no-underline transition-colors
+              ${s === active ? "border-ink font-semibold text-ink" : "border-transparent text-ink-2 hover:border-line hover:text-ink"}`}>
+            {t.ps.tabs[s]}
+          </a>))}
+      </nav>
+      {SUBS.filter((s) => seen.has(s)).map((s) => (
+        <div key={s} hidden={s !== active} className="flex flex-col gap-8">
+          {s === "mine" ? <Personal /> : s === "compare" ? <Advisor /> : <B1 />}
+        </div>))}
+    </>
+  );
+}
+
+/** Research rule B1 (RULE_CARD.md): today's split from the rule and how it did on past months. */
+function B1() {
+  const { choices } = useChoices();
   const t = useT();
   const labels = useNames();
   const b = t.common.bench;
@@ -122,16 +157,10 @@ export default function Strategy() {
 
   return (
     <>
-      <PageHeader eyebrow={t.st.eyebrow(month(meta.as_of))} title={t.st.title} lead={t.adv.lead} />
-
-      <Advisor />
-
-      <Advanced summary={`B1 · ${t.st.pastTitle}`}>
-
         {q.error ? <ErrorBox error={q.error} /> : !d || !today || !past ? <Loading /> : (
           <Fade busy={q.loading} className="flex flex-col gap-8">
             <section className="flex flex-col gap-4" aria-label={t.st.recTitle}>
-              <StepTitle n="2" title={t.st.recTitle} lead={t.st.recLead(month(today.window.start), month(today.window.end))} help={t.st.howHelp} />
+              <StepTitle n="1" title={t.st.recTitle} lead={t.st.recLead(month(today.window.start), month(today.window.end))} help={t.st.howHelp} />
               <ResultHero label={t.st.heroLabel(month(today.window.start), month(today.window.end))}
                 items={[
                   { label: t.st.swingRec, value: `±${pct(today.vol, 1)}`, strong: true },
@@ -144,7 +173,7 @@ export default function Strategy() {
             </section>
 
             <section className="flex flex-col gap-4" aria-label={t.st.pastTitle}>
-              <StepTitle n="3" title={t.st.pastTitle} lead={t.st.pastLead(month(past.window.start), month(past.window.end))} />
+              <StepTitle n="2" title={t.st.pastTitle} lead={t.st.pastLead(month(past.window.start), month(past.window.end))} />
               <Card className="flex flex-col gap-5">
                 <ul className="flex flex-col gap-2">
                   <Check ok={past.objectives.vol_below_benchmark}>{t.st.objVol(past.objectives.vol_below_benchmark, b)}</Check>
@@ -206,7 +235,6 @@ export default function Strategy() {
             </Advanced>
           </Fade>
         )}
-      </Advanced>
     </>
   );
 }

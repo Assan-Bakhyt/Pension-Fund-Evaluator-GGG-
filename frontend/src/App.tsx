@@ -6,7 +6,6 @@ import DataPage from "./pages/DataPage";
 import Forecast from "./pages/Forecast";
 import Mix from "./pages/Mix";
 import Overview from "./pages/Overview";
-import Personal from "./pages/Personal";
 import Risk from "./pages/Risk";
 import Strategy from "./pages/Strategy";
 import RuleLab from "./pages/RuleLab";
@@ -16,24 +15,30 @@ import { ClosedBanner, EligibilityProvider } from "./entities";
 import { ChoicesProvider, useAsync } from "./state";
 import { useTheme } from "./theme";
 
-const ROUTES = [
-  { id: "strategy", el: <Strategy /> },
-  { id: "personal", el: <Personal /> },
-  { id: "overview", el: <Overview /> },
-  { id: "mix", el: <Mix /> },
-  { id: "risk", el: <Risk /> },
-  { id: "composition", el: <Composition /> },
-  { id: "forecast", el: <Forecast /> },
-  { id: "rulelab", el: <RuleLab /> },
-  { id: "data", el: <DataPage /> },
-] as const;
+// A route may have a sub-section after a slash (#/strategy/compare): `sub` is that part.
+const ROUTES: { id: string; el: (sub: string) => JSX.Element }[] = [
+  { id: "strategy", el: (sub) => <Strategy sub={sub} /> },
+  { id: "overview", el: () => <Overview /> },
+  { id: "mix", el: () => <Mix /> },
+  { id: "risk", el: () => <Risk /> },
+  { id: "composition", el: () => <Composition /> },
+  { id: "forecast", el: () => <Forecast /> },
+  { id: "rulelab", el: () => <RuleLab /> },
+  { id: "data", el: () => <DataPage /> },
+];
+// Old links keep working: the Personalized Strategy is now the Strategy page's first sub-section (DECISIONS #60)
+const ALIASES: Record<string, string> = { personal: "strategy" };
 
 // Kept reachable by URL but not in the menu: the Rule Lab (course evidence, footer link) and the Forecast
 // (instructor feedback F5; removed from the menu at the client's request — DECISIONS #42).
 const HIDDEN = new Set(["rulelab", "forecast"]);
 
 function useRoute() {
-  const read = () => (location.hash.replace(/^#\/?/, "") || "strategy");
+  const read = () => {
+    const h = location.hash.replace(/^#\/?/, "") || "strategy";
+    if (ALIASES[h]) history.replaceState(null, "", `#/${ALIASES[h]}`);   // show the current address
+    return ALIASES[h] ?? h;
+  };
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const onHash = () => setRoute(read());                       // back / forward buttons
@@ -126,7 +131,8 @@ function Shell() {
   const route = useRoute();
   const t = useT();
   const [hidden, setHidden] = useHideOnScroll();
-  const current = ROUTES.find((r) => r.id === route) ?? ROUTES[0];
+  const [base, ...rest] = route.split("/");
+  const current = ROUTES.find((r) => r.id === base) ?? ROUTES[0];
   return (
     <div className="min-h-screen">
       <header className={`sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur md:bg-canvas/85 transition-transform duration-300 ease-out
@@ -152,7 +158,7 @@ function Shell() {
           <div className="col-start-2 row-start-1 flex items-center gap-1.5 sm:gap-3 md:ml-auto"><LangSwitch /><ThemeButton /></div>
         </div>
       </header>
-      <main key={current.id} className="page mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10"><ClosedBanner />{current.el}</main>
+      <main key={current.id} className="page mx-auto flex max-w-[1200px] flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10"><ClosedBanner />{current.el(rest.join("/"))}</main>
       <footer className="mx-auto flex max-w-[1200px] flex-wrap justify-between gap-x-6 gap-y-2 px-4 pb-10 text-xs text-steel sm:px-6">
         <span>{t.shell.footer}</span>
         <a href="#/rulelab" className="text-steel underline-offset-2 hover:text-ink hover:underline">{t.ux.footerLab}</a>

@@ -2,6 +2,8 @@
 
 const en = {
   eyebrow: (m: string) => `Personal strategy · as of ${m}`,
+  tabs: { mine: "My strategy", compare: "Compare yourself", b1: "Rule B1 (research)" } as Record<string, string>,
+  tabsAria: "Strategy sections",
   title: "Personalized Strategy",
   lead: "A recommendation built from your age, savings, contributions and attitude to risk. Three steps; the details for specialists are folded away.",
   byInput: "Calculated from the data you entered, not from an official statement.",
@@ -162,6 +164,8 @@ export type PsDict = typeof en;
 
 const ru: PsDict = {
   eyebrow: (m: string) => `Персональная стратегия · на ${m}`,
+  tabs: { mine: "Моя стратегия", compare: "Сравнить самому", b1: "Правило B1 (исследование)" },
+  tabsAria: "Разделы стратегии",
   title: "Персональная стратегия",
   lead: "Рекомендация по вашему возрасту, накоплениям, взносам и отношению к риску. Три шага; подробности для специалистов свёрнуты.",
   byInput: "Рассчитано по введённым данным, а не по справке.",
@@ -317,6 +321,8 @@ const ru: PsDict = {
 
 const kk: PsDict = {
   eyebrow: (m: string) => `Жеке стратегия · ${m} жағдай бойынша`,
+  tabs: { mine: "Менің стратегиям", compare: "Өзім салыстыру", b1: "B1 ережесі (зерттеу)" },
+  tabsAria: "Стратегия бөлімдері",
   title: "Жеке стратегия",
   lead: "Жасыңызға, жинағыңызға, жарналарыңызға және тәуекелге көзқарасыңызға негізделген ұсыныс. Үш қадам; мамандарға арналған толығырақ ақпарат жасырылған.",
   byInput: "Анықтама бойынша емес, енгізілген деректер бойынша есептелді.",
