@@ -166,6 +166,7 @@ const en = {
     // Rule card RULE_CARD_ADVISOR.md: real-return floor, Do Nothing, comparisons (R4, R6)
     doNothingHero: (n: string) => `Do Nothing · ${n} NBK`,
     doNothingText: (n: string, why: string) => `With ${n} in NBK no split on the grid meets the rules: ${why}. Transfer is not recommended and no target weights are given — your actual portfolio stays as it is. The chosen NBK share does not become your actual share automatically.`,
+    doNothingNbk: (real: string, floorOk: boolean, limitOk: boolean | null) => `Do Nothing is not a pass on these rules: 100% NBK itself ${floorOk ? "meets" : "breaks"} the inflation filter (historical real return ${real} a year)${limitOk == null ? "" : ` and ${limitOk ? "stays within" : "exceeds"} your loss limit`}. See "100% NBK" in the comparison below.`,
     breach: { real_floor: "the estimated real return is below 0 (savings would not keep up with inflation)", loss_limit: "the drop in the worst situation is larger than your limit", no_manager: "no private manager is open to you for the remainder" } as Record<string, string>,
     breachBoth: "each rule can be met on its own, but not both at once",
     doNothingNoManager: (n: string, rest: string) => `With ${n} in NBK the remaining ${rest} has nowhere to go: no private manager is open to you for the remainder. This was checked before any split was built — no weights were tested. Transfer is not recommended and no target weights are given; your actual portfolio stays as it is. Only 100% NBK can be assessed.`,
@@ -739,6 +740,7 @@ const ru: Dict = {
     excel: "Скачать 125 сценариев Excel",
     doNothingHero: (n) => `Do Nothing · НБРК ${n}`,
     doNothingText: (n, why) => `При доле НБРК ${n} ни один вариант на сетке не проходит правила: ${why}. Перевод не рекомендуется, целевые веса не выдаются — ваш фактический портфель остаётся без изменений. Выбранная доля НБРК не становится фактической автоматически.`,
+    doNothingNbk: (real, floorOk, limitOk) => `Do Nothing не означает, что правила выполнены: сам портфель 100% НБРК ${floorOk ? "проходит" : "не проходит"} инфляционный фильтр (историческая реальная доходность ${real} в год)${limitOk == null ? "" : ` и ${limitOk ? "укладывается" : "не укладывается"} в ваш предел потерь`}. См. строку «100% НБРК» в сравнении ниже.`,
     breach: { real_floor: "оценочная реальная доходность ниже 0 (накопления не обгоняли бы инфляцию)", loss_limit: "снижение в худшей ситуации больше выбранного предела", no_manager: "нет доступных УИП для размещения остатка" },
     breachBoth: "каждое правило выполнимо по отдельности, но не оба сразу",
     doNothingNoManager: (n, rest) => `При доле НБРК ${n} остаток ${rest} разместить негде: нет доступных УИП для размещения остатка. Это проверено до перебора весов — варианты распределения не строились. Перевод не рекомендуется, целевые веса не выдаются; ваш фактический портфель остаётся без изменений. Оценить можно только 100% НБРК.`,
@@ -1310,6 +1312,7 @@ const kk: Dict = {
     excel: "125 сценарийді Excel форматында жүктеу",
     doNothingHero: (n) => `Do Nothing · ҚРҰБ ${n}`,
     doNothingText: (n, why) => `ҚРҰБ үлесі ${n} болғанда торда ережелерден өтетін бірде-бір нұсқа жоқ: ${why}. Аудару ұсынылмайды, мақсатты салмақтар берілмейді — нақты портфеліңіз өзгеріссіз қалады. Таңдалған ҚРҰБ үлесі нақты үлеске автоматты түрде айналмайды.`,
+    doNothingNbk: (real, floorOk, limitOk) => `Do Nothing ережелер орындалды дегенді білдірмейді: 100% ҚРҰБ портфелінің өзі инфляциялық сүзгіден ${floorOk ? "өтеді" : "өтпейді"} (тарихи нақты кірістілік жылына ${real})${limitOk == null ? "" : ` және шығын шегіңізге ${limitOk ? "сыяды" : "сыймайды"}`}. Төмендегі салыстырудағы «100% ҚРҰБ» жолын қараңыз.`,
     breach: { real_floor: "есептік нақты кірістілік 0-ден төмен (жинақтар инфляциядан озбас еді)", loss_limit: "ең нашар жағдайдағы төмендеу таңдалған шектен көп", no_manager: "қалған бөлікті орналастыруға қолжетімді ИПБ жоқ" },
     breachBoth: "әр ереже жеке орындалады, бірақ екеуі бірге орындалмайды",
     doNothingNoManager: (n, rest) => `ҚРҰБ үлесі ${n} болғанда қалған ${rest} орналастыратын жер жоқ: қалған бөлікті орналастыруға қолжетімді ИПБ жоқ. Бұл салмақтарды іріктеуге дейін тексерілді — бөлу нұсқалары құрылмады. Аудару ұсынылмайды, мақсатты салмақтар берілмейді; нақты портфеліңіз өзгеріссіз қалады. Тек 100% ҚРҰБ бағалауға болады.`,

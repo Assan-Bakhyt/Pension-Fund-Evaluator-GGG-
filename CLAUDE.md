@@ -24,11 +24,13 @@
 | | `core/forecast.py` | Monte Carlo сценарий до пенсии (вне меню, F5) |
 | | `core/evidence.py`, `rule.py`, `backtest.py` | GA2: E1–E8 для B1 (`strategy_evidence`), контракт правила; старый in/out-движок |
 | | `core/views.py` | Сборка всех JSON-ответов экранов, общее окно |
+| | `core/drill.py`, `data/csv_loader.py` | Final F5: замороженное B1 на незнакомом CSV (относительные окна, DATA_MISSING, журнал проблем данных) |
+| | `core/ledger.py` | Строка forward ledger (signal / position) |
 | API | `app.py` | FastAPI-эндпоинты + раздача SPA из `frontend/dist/` |
 | UI | `frontend/src/` | `api.ts` (TS-типы ответов + клиент), `state.tsx` (общий выбор), `entities.tsx` (реестр, picker, eligibility), `format.ts` (только форматирование), `i18n.tsx` (EN/RU/KZ), `pages/*.tsx`, `components/ui.tsx` |
 | Тесты | `tests/` | Known-answer на синтетике (`synthetic_data.py`), API, eligibility, mix, снапшот, canary |
-| Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py` |
-| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#48); источники данных |
+| Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py`, `run_drill.py`, `forward_ledger.py`, `bootstrap_sensitivity.py` |
+| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#54); источники данных |
 
 ### API (`app.py`)
 | Метод | Путь | Ядро |
@@ -109,7 +111,7 @@
 # backend (из корня PENSION-FUND-)
 python -m venv .venv; .venv\Scripts\Activate.ps1; pip install -r requirements.txt
 python app.py                        # http://127.0.0.1:8000 (--no-browser, --port N)
-pytest -v                            # все тесты (сейчас: 206 passed, 2 skipped)
+pytest -v                            # все тесты (сейчас: 247 passed, 2 skipped)
 
 # frontend
 cd frontend; npm install
@@ -120,6 +122,11 @@ npm run build                        # → frontend/dist/ (коммитить в
 # данные (только по явной просьбе — сеть, перезаписывает снимок)
 python scripts/fetch_data.py [--check]
 python scripts/make_evidence.py      # после обновления данных; коммитить data/raw + evidence вместе
+
+# Final
+python scripts/run_drill.py NEW.csv --with-tests   # drill; пишет trials_drill.csv (--no-trials для репетиций)
+python scripts/forward_ledger.py     # dry run; --append пишет forward_ledger.csv (первую строку — только команда при freeze)
+python scripts/bootstrap_sensitivity.py   # annex/bootstrap_sensitivity.csv
 ```
 
 ## 4. Правила разработки
@@ -152,4 +159,5 @@ python scripts/make_evidence.py      # после обновления данн�
 - Пропущенные тесты: toy-backtest и toy-mix (заполняет команда).
 - B1 и Product Card называют безрисковой ставкой депозит — в коде базовая ставка (F1, DECISIONS #37); команде поправить документы.
 - На train+validation B1 = Do Nothing (все реальные средние < 0 в окнах с 2022 г.) — объяснить на защите.
-- Git: remote `ggg` (Pension-Fund-Evaluator-GGG-), рабочая ветка `ga2`; версия Advisor 2.0 из архива автора — ветка `advisor-2.0`.
+- Git: remote `ggg` (Pension-Fund-Evaluator-GGG-), рабочая ветка `ga2`; версия Advisor 2.0 из архива автора — ветка `advisor-2.0` (текущая; Final-работы — поверх неё).
+- Final: тег `freeze-w13` не поставлен, тест не открыт (`TEST_OPENED = []`), forward ledger не начат — всё это решает команда. Drill с бенчмарком «кэш» вырождается в 100% кэш (DECISIONS #50).

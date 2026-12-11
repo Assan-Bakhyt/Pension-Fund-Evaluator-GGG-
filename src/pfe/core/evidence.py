@@ -158,11 +158,15 @@ def allocation_row(frame: pd.DataFrame, rf: pd.Series, pi: pd.Series, benchmark:
 
 
 def strategy_evidence(rets: pd.DataFrame, pi: pd.Series, rf: pd.Series, benchmark: str, cfg: dict,
-                      windows: dict, test_opened: list, cost_levels: list, boot: dict) -> dict:
+                      windows: dict, test_opened: list, cost_levels: list, boot: dict,
+                      subwindows: list | None = None, trial_samples=("train", "validation")) -> dict:
     """
     E1–E5, E8 for the strategy, on the months up to evaluation_end (train + validation while the test is closed),
     plus the trial rows to append to trials.csv (one per configuration and sample). Returns
     {"blocks": {E1: …}, "trials": [...], "runs": {...}} — runs are the month-by-month frames, for the product page.
+    `subwindows` [(name, (start, end)), …] replaces the E4 default (train, validation, both); `trial_samples`
+    names the windows a trial row is written for. Both are only set by the Fresh Series Drill (pfe.core.drill):
+    the defaults give the B1 evidence pack exactly as before.
     """
     from pfe.core import strategy as st
     end = evaluation_end(windows, test_opened)
@@ -187,8 +191,8 @@ def strategy_evidence(rets: pd.DataFrame, pi: pd.Series, rf: pd.Series, benchmar
                        "advantage_cagr": metrics.cagr(n) - metrics.cagr(bench)})
     e3 = {"levels": levels, "break_even_cost": inference.break_even_cost(gross, bench, turnover)}
 
-    subs = [("train", windows["train"]), ("validation", windows["validation"]),
-            ("train+validation", (windows["train"][0], str(end)))]
+    subs = subwindows or [("train", windows["train"]), ("validation", windows["validation"]),
+                          ("train+validation", (windows["train"][0], str(end)))]
     e4 = []
     for name, (a, b) in subs:
         m = (net.index >= pd.Period(a, freq="M")) & (net.index <= pd.Period(b, freq="M"))
@@ -207,7 +211,7 @@ def strategy_evidence(rets: pd.DataFrame, pi: pd.Series, rf: pd.Series, benchmar
         key = f"L{lb}-{cov}"
         variants[key] = {"lookback": lb, "covariance": cov, **st.summary(f["gross"], rf, pi),
                          "transfers": sum(d["executed"] for d in r["decisions"])}
-        for sample in ("train", "validation"):
+        for sample in trial_samples:
             a, b = windows[sample]
             g = f["gross"][(f.index >= pd.Period(a, freq="M")) & (f.index <= pd.Period(b, freq="M"))]
             if len(g) < 2:

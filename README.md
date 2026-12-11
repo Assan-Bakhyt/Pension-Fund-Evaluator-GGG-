@@ -73,6 +73,19 @@ None: ENPF, stat.gov.kz and nationalbank.kz data are public.
 
 Historical data and model scenarios — not a forecast guarantee, not investment advice.
 
+## Final: Fresh Series Drill, forward ledger, sensitivity
+
+```
+python scripts/run_drill.py path/to/new.csv --with-tests   # frozen rule B1 on an unseen CSV + canary/known-answer tests (~5 s)
+python scripts/run_drill.py new.csv --benchmark cash --rf-annual 4 --inflation-annual 3   # documented settings only
+python scripts/forward_ledger.py            # dry run: today's B1 signal and position; --append writes forward_ledger.csv
+python scripts/bootstrap_sensitivity.py     # annex/bootstrap_sensitivity.csv: M² intervals for blocks 1/3/6/12
+python scripts/dossier_numbers.py [--write]  # docs/dossier/DOSSIER.md: check / refill every number from evidence/
+```
+The drill writes `evidence/drill/<file>/` (settings, data problems with line numbers, evidence table E1–E8, chart on the same window, result-card template whose verdict words the team fills) and appends its configurations to `trials_drill.csv` (`--no-trials` for rehearsals). Input contract: DATA.md §10; method: docs/METHODS.md §D; decisions #49–#54.
+
+Pages not in the menu but served by the app: Forecast (`#/forecast`, scenario) and the Rule Lab (`#/rulelab`, GA2 evidence; also linked in the footer).
+
 ## Pension Advisor Kazakhstan 2.0
 
 После установки зависимостей (`python -m pip install -r requirements.txt`) запустите

@@ -1,0 +1,27 @@
+"""Every number in docs/dossier/DOSSIER.md's generated blocks equals the evidence files (Final D3)."""
+
+import importlib.util
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def script():
+    spec = importlib.util.spec_from_file_location("dossier_numbers", ROOT / "scripts" / "dossier_numbers.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_dossier_numbers_match_the_evidence_files():
+    mod = script()
+    text = mod.DOSSIER.read_text(encoding="utf-8")
+    new, missing = mod.render(text, mod.blocks())
+    assert not missing
+    assert new == text, "run: python scripts/dossier_numbers.py --write"
+
+
+def test_a_typed_number_inside_a_block_is_caught():
+    mod = script()
+    text = mod.DOSSIER.read_text(encoding="utf-8").replace("Break-even cost:", "Break-even cost: 9.99% —", 1)
+    assert mod.render(text, mod.blocks())[0] != text
