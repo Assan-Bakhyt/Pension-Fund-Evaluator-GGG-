@@ -31,7 +31,7 @@
 | UI | `frontend/src/` | `api.ts` (TS-типы ответов + клиент), `state.tsx` (общий выбор), `entities.tsx` (реестр, picker, eligibility), `format.ts` (только форматирование), `i18n.tsx` (EN/RU/KZ), `pages/*.tsx`, `components/ui.tsx` |
 | Тесты | `tests/` | Known-answer на синтетике (`synthetic_data.py`), API, eligibility, mix, снапшот, canary |
 | Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py`, `run_drill.py`, `forward_ledger.py`, `bootstrap_sensitivity.py` |
-| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#59); источники данных |
+| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#60); источники данных |
 
 ### API (`app.py`)
 | Метод | Путь | Ядро |
@@ -44,7 +44,7 @@
 | POST | `/api/mix` (`MixIn`) | `views.mix`; `MixError` → **422** `{code, message}` |
 | POST | `/api/forecast` (`ForecastIn`) | `views.forecast` |
 | GET | `/api/rulelab`, `/api/trials` | `build_rule_lab()` (то же, что пишет `evidence/`) |
-| POST | `/api/advisor` (`AdvisorInputs`) | `advisor.calculate`; `objective: "personal"` → `profile.personal` (вкладка «Персональная стратегия», `#/personal`) |
+| POST | `/api/advisor` (`AdvisorInputs`) | `advisor.calculate`; `objective: "personal"` → `profile.personal` (подраздел «Моя стратегия» страницы `#/strategy`) |
 
 Ответы кэшируются `lru_cache` по сигнатуре снимка (`enpf.snapshot_signature()`). `keys` — отмеченные фонды через запятую; `manager` обязан входить в `keys`.
 
@@ -100,14 +100,15 @@
 - Заморожено 2026-12-11 (DECISIONS #55, тег `freeze-w13`): execution delay = 0, ребалансировка при любом изменении целевых весов. Любое изменение правила после freeze — запись в DECISIONS и trial.
 - RED-пункты: R3–R5 и R8 написаны командой; toy example (`docs/TOY_EXAMPLE.md`), объяснение canary (`docs/CANARY.md`), вердикт и limits написаны Claude Code с разрешения преподавателя (2026-12-11, отмечено в AI_USE.md) — команда должна уметь объяснить их устно.
 
-### Advisor (вкладка «Стратегия», `core/advisor.py`) — `RULE_CARD_ADVISOR.md` (B1 — Updated Rule Card)
+### Advisor (подраздел «Сравнить самому» страницы «Стратегия», `core/advisor.py`) — `RULE_CARD_ADVISOR.md` (B1 — Updated Rule Card)
 - `RULE_CARD.md` — исходное исследовательское правило B1 (Rule Lab); `RULE_CARD_ADVISOR.md` — правило калькулятора Advisor (DECISIONS #46).
 - Доля НБ РК фиксирована, остаток — сетка 5 п.п. по УИП; Σ̂ = Ledoit–Wolf (`strategy.ledoit_wolf_cc`), μ_real = `strategy.real_mean` за 24 мес.; фильтр wᵀμ_real ≥ 0 для всех 5 целей; нет допустимой точки → INFEASIBLE / Do Nothing; сравнения: 100% НБ РК и та же цель без фильтра; валютный стресс — 5-й перцентиль месячных USD/KZT 2021-04–2026-08.
 - Открыто (не назначать): правило при равенстве (сейчас первая точка сетки), execution delay, порог ребалансировки, сценарная доходность для расчёта взносов.
 - Состав фондов = список карточки (`advisor.FUNDS`, R2/R7), сверяется с реестром (`outside_universe`); расчёт стартует с текущего месяца и подписан как сценарий; цель по умолчанию — минимум колебаний (DECISIONS #48).
 - `scripts/make_evidence.py` **дописывает строки в trials.csv при каждом запуске** — запускать только при изменении данных/правила; `--no-trials` пересобирает файлы без записи.
 
-### Personalized Strategy (вкладка `#/personal`, `core/profile.py`) — DECISIONS #58–#59, METHODS §P
+### Personalized Strategy (`#/strategy`, подраздел «Моя стратегия»; `core/profile.py`) — DECISIONS #58–#60, METHODS §P
+- Страница «Стратегия» — один пункт меню, три подраздела: «Моя стратегия» (по умолчанию, `#/strategy`), «Сравнить самому» (Advisor, 5 целей, `#/strategy/compare`), «Правило B1» (`#/strategy/b1`). Старая ссылка `#/personal` ведёт на `#/strategy` (DECISIONS #60).
 - Очередь 1 ТЗ `docs/brief/PFE_TZ_Personalized_Strategy.md`: шестой режим Advisor; параметры — `config/advisor_demo.json` → `personal` (допущения модели). Оценки, сетка, стрессы — из `advisor.py`; B1 и пять целей не меняются.
 - s = min(RC, RT, c(H)); σ_target на базовой сетке (лимит 40% на частного УИП); фильтры: реальная доходность (если ≥ 13 мес. до пенсии), L, recovery; выбор — max wᵀμ, tie-break σ → стресс → HHI → первая точка; INFEASIBLE → Do Nothing, риск не повышается.
 - Профиль клиента (возраст, пол, накопления, ОПВ/зарплата, работа) общий со вкладкой «Стратегия» (`state.tsx`, только сессия).

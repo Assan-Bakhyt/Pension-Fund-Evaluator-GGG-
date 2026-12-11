@@ -1,10 +1,10 @@
-// Personalized Strategy tab (queue 1 of the brief, DECISIONS #58): 1 about you -> 2 preferences -> 3 portfolio.
+// Personalized Strategy, sub-section "My strategy" of the Strategy page (queue 1 of the brief, DECISIONS #58, #60): 1 about you -> 2 preferences -> 3 portfolio.
 // Every number comes from POST /api/advisor with objective "personal" (pfe.core.profile); this file only renders
 // and formats. The client profile (age, sex, savings, OPV / salary, employment) is shared with the Strategy tab
 // for the session only (state.tsx), never stored.
 import { useEffect, useId, useRef, useState } from "react";
 import { api, DataMissing, Refused, type FilterRows, type Personal as R, type PersonalIn, type PersonalPortfolio } from "../api";
-import { Advanced, Badge, Card, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField, PageHeader, ResultHero,
+import { Advanced, Badge, Card, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField, ResultHero,
   Segmented, SelectField, StepTitle, Table } from "../components/ui";
 import { Logo, useEntities } from "../entities";
 import { kzt, month, num, pct, share } from "../format";
@@ -147,7 +147,7 @@ function Hero({ d }: { d: R }) {
 }
 
 export default function Personal() {
-  const { meta, choices, set } = useChoices();
+  const { choices, set } = useChoices();
   const p = useT().ps;
   const names = useNames();
 
@@ -197,8 +197,6 @@ export default function Personal() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader eyebrow={p.eyebrow(month(meta.as_of))} title={p.title} lead={p.lead} />
-
       {/* ------------------------------------------------------------ 1 · about you */}
       <div ref={refs[0]} className="scroll-mt-24">
         <Card className="flex flex-col gap-5">
@@ -269,7 +267,7 @@ export default function Personal() {
           <p className="text-xs text-steel">{p.byInput}</p>
           {ready && err}
           <div className="flex flex-wrap justify-between gap-3 border-t border-line pt-4">
-            <a className={secondary} href="#/strategy">{p.compareSelf}</a>
+            <a className={secondary} href="#/strategy/compare">{p.compareSelf}</a>
             <button type="button" className={primary} disabled={!d || stop} onClick={() => go(2)}>{p.next}</button>
           </div>
         </Card>
@@ -346,7 +344,7 @@ export default function Personal() {
             <p className="text-xs text-steel">{p.byInput}</p>
             <div className="flex flex-wrap gap-3">
               <button type="button" className={secondary} onClick={() => go(1)}>{p.editProfile}</button>
-              <a className={secondary} href="#/strategy">{p.compareSelf}</a>
+              <a className={secondary} href="#/strategy/compare">{p.compareSelf}</a>
             </div>
             <Advanced summary={p.advanced}>
               <Details d={d} />
