@@ -33,7 +33,7 @@ export function useScrollReveal(key: unknown) {
         el.addEventListener("animationend", () => done(el), { once: true });
         setTimeout(() => done(el), 1400);                            // safety: never stay half-faded
       }
-    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.05 });
+    }, { rootMargin: "0px 0px -6% 0px" });
 
     const scan = () => {
       main.querySelectorAll<HTMLElement>(SELECTOR).forEach((el) => {
