@@ -36,6 +36,6 @@ def read_result_card(path: Path = RESULT_CARD) -> dict:
     if not path.exists():
         return {"written": False, "lines": []}
     lines = [l.rstrip() for l in path.read_text(encoding="utf-8").splitlines()
-             if l.strip() and not l.startswith("#") and not l.startswith("Template")]
+             if l.strip() and not l.startswith("#") and not l.startswith("Template") and not l.lstrip().startswith("<!--")]
     written = bool(lines) and not any("…" in l for l in lines)
     return {"written": written, "lines": lines if written else []}

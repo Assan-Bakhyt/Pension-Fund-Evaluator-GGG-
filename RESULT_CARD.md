@@ -1,10 +1,13 @@
-# RESULT_CARD.md — to be filled from evidence/ after the test period is opened
+# RESULT_CARD.md — B1 after the test period was opened (2026-12-11)
 
-Template: GA2 brief §8.3. Every number here must equal the evidence table and the Rule Lab. Verdict and limits wording is RED.
+Template: GA2 brief §8.3. The numbers between the markers are generated from evidence/ by `python scripts/dossier_numbers.py --write` (checked by tests/test_dossier_numbers.py). Verdict and limits written by Claude Code with the instructor's permission (AI_USE.md, 2026-12-11).
 
-Rule: … on …, …–…, monthly.
-Result: the rule earned …% a year against …% for the benchmark; maximum drawdown …% against …%;
-net of costs of …% per switch the advantage is …; break-even cost …%.
-Verdict: the difference in Sharpe (…, interval […, …]) is / is not distinguishable from zero.
-The rule mainly changes …. Survives start dates: yes / no. Neighbours: plateau / spike.
-Limits: … configurations were tried; test period opened … time(s); the result may fail because ….
+<!-- BEGIN generated:rc-numbers -->
+Rule: B1 (frozen, tag freeze-w13) on ENPF/NBK and the open private managers, 2023-04–2026-08, monthly (41 months; test period 2025-04–2026-08 opened 2026-12-11).
+Result: the rule earned 12.28% a year (2.04% after inflation) against 10.81% (0.71%) for 100% ENPF/NBK, with volatility 3.43% against 4.02%; maximum drawdown -1.97% against -1.97%; net of costs of 0.5% per unit of turnover the advantage is 1.25% a year; break-even cost 3.40%.
+Sharpe difference 0.17, 90% interval [-0.31, 0.66], zero inside: True. Test window alone: volatility 2.85% against 4.37%, Sharpe difference 0.30.
+<!-- END generated:rc-numbers -->
+Verdict: the rule met both economic objectives of R8 on the full window (lower volatility than 100% ENPF/NBK and a real CAGR ≥ 0), but the difference in Sharpe is NOT distinguishable from zero: the interval contains zero. In plain words: the rule was a little calmer than staying in ENPF/NBK, and that could still be luck.
+The rule mainly changes the share held outside ENPF/NBK in the years when the private managers' historical real returns were positive: it did nothing at the 2023 and 2024 decisions (every real mean was below zero, so the inflation filter left no feasible split) and in 2025 and 2026 it moved ALL of the savings out of ENPF/NBK into three private managers (BCC Invest, Centras Securities and Halyk Finance; Alatau got 0%). So the 41-month result is 24 months of "stay in ENPF/NBK" followed by 17 months fully with private managers.
+Survives start dates / sub-windows: no clear answer — on train and validation the rule was identical to the benchmark (Do Nothing), so the whole difference comes from the 17 test months and two decisions. Neighbours: plateau — look-back 12, 24, 36 and the sample covariance all give a volatility below the benchmark and a positive real CAGR.
+Limits: 4 configurations were tried (20 rows in trials.csv over two runs); the test period was opened once, on 2026-12-11, after the freeze. The result may fail because it rests on two active decisions; it depends on the private managers' real returns staying positive (the filter switches the rule off when inflation is high); equal weight and minimum variance without the inflation filter were even calmer on the same window, so the filter itself is not shown to add value; every Sharpe ratio is negative because on average the NBK base rate was above every portfolio's return; the rule's portfolio held no ENPF/NBK at all after 2025-03, so the saver depended on three managers; Halyk Global Markets is excluded from the whole history (survivorship) and Tansar has too little data.

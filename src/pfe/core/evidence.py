@@ -158,11 +158,16 @@ def allocation_row(frame: pd.DataFrame, rf: pd.Series, pi: pd.Series, benchmark:
 
 
 def strategy_evidence(rets: pd.DataFrame, pi: pd.Series, rf: pd.Series, benchmark: str, cfg: dict,
-                      windows: dict, test_opened: list, cost_levels: list, boot: dict) -> dict:
+                      windows: dict, test_opened: list, cost_levels: list, boot: dict,
+                      subwindows: list | None = None, trial_samples=None) -> dict:
     """
     E1–E5, E8 for the strategy, on the months up to evaluation_end (train + validation while the test is closed),
     plus the trial rows to append to trials.csv (one per configuration and sample). Returns
     {"blocks": {E1: …}, "trials": [...], "runs": {...}} — runs are the month-by-month frames, for the product page.
+    `subwindows` [(name, (start, end)), …] replaces the E4 default; `trial_samples` names the windows a trial row is
+    written for. Both are only set by the Fresh Series Drill (pfe.core.drill). Defaults: test closed -> E4 = train,
+    validation, train+validation and trials for train and validation (the GA2 pack exactly as before); test opened ->
+    E4 = train, validation, test, all, and trials also for the test sample.
     """
     from pfe.core import strategy as st
     end = evaluation_end(windows, test_opened)
@@ -187,8 +192,11 @@ def strategy_evidence(rets: pd.DataFrame, pi: pd.Series, rf: pd.Series, benchmar
                        "advantage_cagr": metrics.cagr(n) - metrics.cagr(bench)})
     e3 = {"levels": levels, "break_even_cost": inference.break_even_cost(gross, bench, turnover)}
 
-    subs = [("train", windows["train"]), ("validation", windows["validation"]),
-            ("train+validation", (windows["train"][0], str(end)))]
+    if trial_samples is None:
+        trial_samples = ("train", "validation", "test") if test_opened else ("train", "validation")
+    subs = subwindows or ([("train", windows["train"]), ("validation", windows["validation"])]
+                          + ([("test", windows["test"]), ("all", (windows["train"][0], str(end)))] if test_opened
+                             else [("train+validation", (windows["train"][0], str(end)))]))
     e4 = []
     for name, (a, b) in subs:
         m = (net.index >= pd.Period(a, freq="M")) & (net.index <= pd.Period(b, freq="M"))
@@ -207,7 +215,7 @@ def strategy_evidence(rets: pd.DataFrame, pi: pd.Series, rf: pd.Series, benchmar
         key = f"L{lb}-{cov}"
         variants[key] = {"lookback": lb, "covariance": cov, **st.summary(f["gross"], rf, pi),
                          "transfers": sum(d["executed"] for d in r["decisions"])}
-        for sample in ("train", "validation"):
+        for sample in trial_samples:
             a, b = windows[sample]
             g = f["gross"][(f.index >= pd.Period(a, freq="M")) & (f.index <= pd.Period(b, freq="M"))]
             if len(g) < 2:
@@ -231,7 +239,7 @@ E_BLOCKS = {
     "E1": "Headline table: volatility (headline), real CAGR, Sharpe ± SE, Sortino, max drawdown, share with private managers, transfers, turnover per year — strategy vs 100% ENPF/NBK, equal weight and minimum variance",
     "E2": "Sharpe difference rule − benchmark with a paired circular block bootstrap interval; is zero inside?",
     "E3": "Net results for 3 cost levels c per unit of one-way turnover (0%, 0.1%, 0.5%), and the break-even cost",
-    "E4": "Sub-windows train, validation and both together: does the result survive?",
+    "E4": "Sub-windows train, validation (and test, once opened) and all together: does the result survive?",
     "E5": "Look-back 12 / 24 / 36 months and sample covariance instead of Ledoit–Wolf: plateau or spike",
     "E6": "Train / validation / test dates; test period opened once, date in DECISIONS.md",
     "E7": "Trial ledger: configurations, best and median in-sample Sharpe, expected best of that many noise rules",

@@ -101,3 +101,21 @@ Rules: `RULE_CARD_ADVISOR.md` (B1 — Updated Rule Card, `docs/brief/B1_Updated_
 - Retirement (fact `retirement_age_return_to_nbk`, men 63 / women 61; savings return to NBK 10 working days before): a saver at or above the age is refused; months left = (retirement age − age) × 12 in whole years of age.
 - OPV cap (fact `opv_income_cap`): OPV = 10% of income, income capped at 50 MZP, so OPV_max = rate × 50 × MZP (2026: 0.10 × 50 × 85 000 = 425 000 ₸ a month). A typed OPV above OPV_max is refused; every month of the projection uses min(OPV_t, OPV_max).
 - Projection (a scenario, labelled as such on screen): starts in the current calendar month; horizon = min(24, months left); each month every balance × (1 + g_i), g_i = the fund's geometric monthly growth over the 24-month window (the rule card does not define the scenario return yet — K8 of the 2026-12-03 review), then the month's OPV is added to NBK (OPV × (1 + growth) from the chosen month on, never above OPV_max). After 12 months (or at the horizon if sooner) and at the horizon: NBK share and the transfer from NBK that brings the private funds back towards the target weights, min(max(B_NBK − target_NBK, 0), Σ deficits), split in proportion to the deficits.
+
+## §D Fresh Series Drill (`core/drill.py`, `data/csv_loader.py`, `scripts/run_drill.py`) — Final F5, DECISIONS #49–#50
+- The rule is B1 exactly as above (config.STRATEGY, COSTS, bootstrap); nothing is fitted on the drill file.
+- Levels: the last observation dated in calendar month M is the level of M (daily, weekly or monthly input; quarterly/annual refused). Returns r_M = L_M / L_{M−1} − 1 on consecutive calendar months only (a missing month gives no return, never a two-month return). `--first-is-previous-month-end`: values dated the 1st are the previous month's end (ENPF convention).
+- Universe = the Do Nothing holding (first column) + the file's series, on the months of the file where the holding, inflation and the risk-free rate all exist. Cash as the holding earns rf each month.
+- Constant rates given as flags: monthly = (1 + y)^(1/12) − 1, as for the base rate.
+- Windows: warm-up = first 24 aligned returns; first decision = last warm-up month; then annually. Evaluated window = every later month (needs ≥ 12, else DATA_MISSING); E4 = its three thirds and the whole; E5 neighbours 12/24/36 and the sample covariance; E2 = paired circular block bootstrap of the Sharpe difference (block 6, 2000 draws, seed 20261118, 90%).
+- Undefined Sharpe: zero SD of excess return (a riskless holding) → Sharpe = 0/0, reported as undefined, not as a number.
+- Outputs (`evidence/drill/<stem>/`): settings.json (every input, flag, source and the file's sha256), problems.csv, computed.json, evidence_table.md, chart.svg (growth of 100 on the same window as the table), result_card_template.md (verdict words left blank for the team).
+
+## §L Forward ledger (`core/ledger.py`, `scripts/forward_ledger.py`) — Final §3.2, DECISIONS #51
+- signal = B1 target weights from the latest 24 months on the snapshot (`views.strategy_today`); "DO_NOTHING NBRK=1.0000" when no split is feasible.
+- position = target weights of the last annual decision already in force (decision months from 2023-03 every 12 months, effective t + 1); `position_since` = its effective month; `next_decision` = the next decision month.
+- real_return_est = (1 + μᵀw)^12 − 1 with the signal's weights (historical real mean, not a forecast).
+- A row depends only on months ≤ data_through (test `test_the_row_does_not_depend_on_months_after_data_through`).
+
+## §S Bootstrap block-length sensitivity (`views.m2_block_sensitivity`, `scripts/bootstrap_sensitivity.py`) — DECISIONS #52
+- For blocks b ∈ {1, 3, 6, 12}: `m2_table` on the Compare screen's default window with the same draws, seed, level and Holm family; managers with ≥ 24 own months in the window. The point estimate does not depend on b; only the interval, p and p_Holm do. b = 6 equals the screen (test).

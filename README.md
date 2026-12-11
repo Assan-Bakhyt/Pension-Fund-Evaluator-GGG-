@@ -18,7 +18,7 @@ python -m venv .venv; .venv\Scripts\Activate.ps1; pip install -r requirements.tx
 
 The browser opens http://127.0.0.1:8000. The compiled frontend is committed in `frontend/dist/`, so no Node.js is needed to run it (`python app.py --no-browser --port 8080` for other options).
 
-Screens: **Strategy** (main: the team's rule B1 — recommended split between ENPF/NBK and private managers with minimum volatility and non-negative expected real return, plus how the rule did on past months; the test period stays closed) · **Compare** (return-comparison chart, KPIs, main answer, risk summary, part transfer, all managers on one picture, "For specialists" table, honesty panel) · **Risk** (in plain words, in ₸) · **Portfolios** (asset structure from ENPF disclosures) · **Rule Lab** (GA2: Rule Card, verdict, E1–E8, trial ledger) · **About data** (honesty panel, files, formulas). Light and dark theme (button top right). Interface in English, Russian and Kazakh (EN / RU / KZ switch top right; texts in `frontend/src/i18n.tsx`, the choice is remembered in the browser). Numbers do not change with the language; text written by the team in RULE_CARD.md / RESULT_CARD.md and the official ENPF category names are shown as written.
+Screens: **Strategy** (main: the team's rule B1 — recommended split between ENPF/NBK and private managers with minimum volatility and non-negative expected real return, plus how the rule did on past months, including the test period 2025-04 – 2026-08, opened once on 2026-12-11) · **Compare** (return-comparison chart, KPIs, main answer, risk summary, part transfer, all managers on one picture, "For specialists" table, honesty panel) · **Risk** (in plain words, in ₸) · **Portfolios** (asset structure from ENPF disclosures) · **Rule Lab** (GA2: Rule Card, verdict, E1–E8 tables, trial ledger; opened from the footer link) · **About data** (honesty panel, files, formulas). Light and dark theme (button top right). Interface in English, Russian and Kazakh (EN / RU / KZ switch top right; texts in `frontend/src/i18n.tsx`, the choice is remembered in the browser). Numbers do not change with the language; text written by the team in RULE_CARD.md / RESULT_CARD.md and the official ENPF category names are shown as written.
 
 ## Data snapshot (deterministic, offline)
 
@@ -34,7 +34,7 @@ python scripts/make_evidence.py         # then regenerate evidence/ and commit b
 ```
 pytest -v
 ```
-GA1 known-answer tests (`test_core.py`, synthetic data, Excel recomputation in `annex/`), GA2 canary (`test_canary.py`), costs and drawdown (`test_costs_drawdown.py`), risk/forecast/base-rate known answers (`test_risk_forecast.py`), data snapshot and refresh (`test_data_snapshot.py`), API incl. "no deposit comparison" and "Rule Lab = evidence file" (`test_api.py`). The hand-computed toy test (`test_toy_backtest.py`) is written by the team (RED) and is skipped until then.
+GA1 known-answer tests (`test_core.py`, synthetic data, Excel recomputation in `annex/`), GA2 canary (`test_canary.py`), costs and drawdown (`test_costs_drawdown.py`), risk/forecast/base-rate known answers (`test_risk_forecast.py`), data snapshot and refresh (`test_data_snapshot.py`), API incl. "no deposit comparison" and "Rule Lab = evidence file" (`test_api.py`). Hand-computed toy test (`test_toy_backtest.py`, steps in `docs/TOY_EXAMPLE.md`); why the canary tests catch look-ahead: `docs/CANARY.md`.
 
 ## Rebuilding the frontend (developers only)
 
@@ -72,6 +72,20 @@ When ENPF changes the register (a new manager, a closure, new age limits):
 None: ENPF, stat.gov.kz and nationalbank.kz data are public.
 
 Historical data and model scenarios — not a forecast guarantee, not investment advice.
+
+## Final: Fresh Series Drill, forward ledger, sensitivity
+
+```
+python scripts/run_drill.py path/to/new.csv --with-tests   # frozen rule B1 on an unseen CSV + canary/known-answer tests (~5 s)
+python scripts/run_drill.py new.csv --benchmark cash --rf-annual 4 --inflation-annual 3   # documented settings only
+python scripts/forward_ledger.py            # dry run: today's B1 signal and position; --append writes forward_ledger.csv
+python scripts/bootstrap_sensitivity.py     # annex/bootstrap_sensitivity.csv: M² intervals for blocks 1/3/6/12
+python scripts/dossier_numbers.py [--write]  # DOSSIER.md and RESULT_CARD.md: check / refill every number from evidence/
+python scripts/export_dossier.py             # docs/dossier/DOSSIER.pdf (Chrome/Edge headless; refuses stale numbers)
+```
+The drill writes `evidence/drill/<file>/` (settings, data problems with line numbers, evidence table E1–E8, chart on the same window, result-card template whose verdict words the team fills) and appends its configurations to `trials_drill.csv` (`--no-trials` for rehearsals). Input contract: DATA.md §10; method: docs/METHODS.md §D; decisions #49–#54.
+
+Pages not in the menu but served by the app: Forecast (`#/forecast`, scenario) and the Rule Lab (`#/rulelab`, GA2 evidence; also linked in the footer).
 
 ## Pension Advisor Kazakhstan 2.0
 

@@ -24,11 +24,13 @@
 | | `core/forecast.py` | Monte Carlo сценарий до пенсии (вне меню, F5) |
 | | `core/evidence.py`, `rule.py`, `backtest.py` | GA2: E1–E8 для B1 (`strategy_evidence`), контракт правила; старый in/out-движок |
 | | `core/views.py` | Сборка всех JSON-ответов экранов, общее окно |
+| | `core/drill.py`, `data/csv_loader.py` | Final F5: замороженное B1 на незнакомом CSV (относительные окна, DATA_MISSING, журнал проблем данных) |
+| | `core/ledger.py` | Строка forward ledger (signal / position) |
 | API | `app.py` | FastAPI-эндпоинты + раздача SPA из `frontend/dist/` |
 | UI | `frontend/src/` | `api.ts` (TS-типы ответов + клиент), `state.tsx` (общий выбор), `entities.tsx` (реестр, picker, eligibility), `format.ts` (только форматирование), `i18n.tsx` (EN/RU/KZ), `pages/*.tsx`, `components/ui.tsx` |
 | Тесты | `tests/` | Known-answer на синтетике (`synthetic_data.py`), API, eligibility, mix, снапшот, canary |
-| Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py` |
-| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#48); источники данных |
+| Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py`, `run_drill.py`, `forward_ledger.py`, `bootstrap_sensitivity.py` |
+| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#54); источники данных |
 
 ### API (`app.py`)
 | Метод | Путь | Ядро |
@@ -92,9 +94,9 @@
 - Решение раз в год (с 2023-03) по 24 мес.: Σ = Ledoit–Wolf (constant correlation) номинальных доходностей; μ = средняя реальная доходность; `min wᵀΣw`, Σw=1, w≥0, μᵀw≥0; нет решения → **Do Nothing**. Веса с t+1, между пересмотрами дрейфуют. Turnover one-way ½Σ|Δw|, издержки 0 / 0,1 / 0,5%.
 - Вселенная: реестр минус `closed_to_new_transfers` (HGM); фонд — только при ≥ 24 мес. истории; для вкладчика — ещё и возрастные лимиты.
 - Бенчмарки: 100% НБ РК, равные доли, GMV. Headline (Product Card) — годовая волатильность; R8: vol < vol НБ РК и real CAGR ≥ 0.
-- Окна: warm-up 2021-04–2023-03, train 2023-04–2024-03, validation 2024-04–2025-03, **test 2025-04–2026-08 закрыт** (`config.TEST_OPENED = []`): никакой бэктест не использует тестовые месяцы. Открывает только команда.
-- Не утверждено командой (DECISIONS #40): execution delay (сейчас 0) и критерий ребалансировки (сейчас — любое изменение).
-- RED (только команда, без ИИ): тексты R3–R5, R8, toy example, объяснение canary, вердикт и limits в RESULT_CARD.md.
+- Окна: warm-up 2021-04–2023-03, train 2023-04–2024-03, validation 2024-04–2025-03, test 2025-04–2026-08 **открыт один раз 2026-12-11** (`config.TEST_OPENED`, DECISIONS #57); повторное открытие — только с записью в DECISIONS и учётом.
+- Заморожено 2026-12-11 (DECISIONS #55, тег `freeze-w13`): execution delay = 0, ребалансировка при любом изменении целевых весов. Любое изменение правила после freeze — запись в DECISIONS и trial.
+- RED-пункты: R3–R5 и R8 написаны командой; toy example (`docs/TOY_EXAMPLE.md`), объяснение canary (`docs/CANARY.md`), вердикт и limits написаны Claude Code с разрешения преподавателя (2026-12-11, отмечено в AI_USE.md) — команда должна уметь объяснить их устно.
 
 ### Advisor (вкладка «Стратегия», `core/advisor.py`) — `RULE_CARD_ADVISOR.md` (B1 — Updated Rule Card)
 - `RULE_CARD.md` — исходное исследовательское правило B1 (Rule Lab); `RULE_CARD_ADVISOR.md` — правило калькулятора Advisor (DECISIONS #46).
@@ -109,7 +111,7 @@
 # backend (из корня PENSION-FUND-)
 python -m venv .venv; .venv\Scripts\Activate.ps1; pip install -r requirements.txt
 python app.py                        # http://127.0.0.1:8000 (--no-browser, --port N)
-pytest -v                            # все тесты (сейчас: 206 passed, 2 skipped)
+pytest -v                            # все тесты (сейчас: 258 passed, 0 skipped)
 
 # frontend
 cd frontend; npm install
@@ -120,6 +122,13 @@ npm run build                        # → frontend/dist/ (коммитить в
 # данные (только по явной просьбе — сеть, перезаписывает снимок)
 python scripts/fetch_data.py [--check]
 python scripts/make_evidence.py      # после обновления данных; коммитить data/raw + evidence вместе
+
+# Final
+python scripts/run_drill.py NEW.csv --with-tests   # drill; пишет trials_drill.csv (--no-trials для репетиций)
+python scripts/forward_ledger.py     # dry run; --append пишет forward_ledger.csv (первую строку — только команда при freeze)
+python scripts/bootstrap_sensitivity.py   # annex/bootstrap_sensitivity.csv
+python scripts/dossier_numbers.py --write  # числа DOSSIER.md и RESULT_CARD.md из evidence/ (тест проверяет)
+python scripts/export_dossier.py     # docs/dossier/DOSSIER.pdf
 ```
 
 ## 4. Правила разработки
@@ -149,7 +158,7 @@ python scripts/make_evidence.py      # после обновления данн�
 ## 5. Известные расхождения / TODO
 - Все правовые факты и большинство записей реестра `verified: false`; файлы-источники (`data/raw/registry/`, `data/raw/legal/`) отсутствуют.
 - `fee_by_period` в реестре не используется (смысл колонки не подтверждён).
-- Пропущенные тесты: toy-backtest и toy-mix (заполняет команда).
 - B1 и Product Card называют безрисковой ставкой депозит — в коде базовая ставка (F1, DECISIONS #37); команде поправить документы.
 - На train+validation B1 = Do Nothing (все реальные средние < 0 в окнах с 2022 г.) — объяснить на защите.
-- Git: remote `ggg` (Pension-Fund-Evaluator-GGG-), рабочая ветка `ga2`; версия Advisor 2.0 из архива автора — ветка `advisor-2.0`.
+- Git: remote `ggg` (Pension-Fund-Evaluator-GGG-), рабочая ветка `ga2`; версия Advisor 2.0 из архива автора — ветка `advisor-2.0` (текущая; Final-работы — поверх неё).
+- Final: тег `freeze-w13` на c7b97ae (локально), тест открыт один раз 2026-12-11 (DECISIONS #57; второй раз — только с записью и учётом), forward ledger начат (дописывать `forward_ledger.py --append` после каждого обновления данных). Drill с бенчмарком «кэш» вырождается в 100% кэш (DECISIONS #50).

@@ -122,6 +122,29 @@ def m2_table(rets: dict, managers, benchmark: str, start, end, block, draws, see
     return out
 
 
+def m2_block_sensitivity(rets: dict, managers, benchmark: str, start, end, blocks, draws, seed, level,
+                         min_months: int = 24) -> list:
+    """
+    The Compare screen's M² intervals (m2_table: same window, draws, seed, level, Holm across the same managers)
+    recomputed for several bootstrap block lengths. Only managers with ≥ `min_months` own months in the window
+    (shorter histories make a 12-month block meaningless). One row per (block, manager).
+    """
+    def months(k):
+        df = pd.concat({"r": rets[k], "b": rets[benchmark], "rf": rets["rf"]}, axis=1).dropna()
+        return len(_clip(df, start, end))
+    keep = [k for k in managers if months(k) >= min_months]
+    rows = []
+    for block in blocks:
+        table = m2_table(rets, keep, benchmark, start, end, block, draws, seed, level)
+        for k in keep:
+            v = table[k]
+            rows.append({"block": block, "manager": k, "months": months(k), "window_start": str(start),
+                         "window_end": str(end), "m2": v["point"], "lo": v["lo"], "hi": v["hi"],
+                         "p_value": v["p_value"], "p_holm": v["p_holm"], "distinguishable": v["distinguishable"],
+                         "draws": draws, "seed": seed, "level": level})
+    return rows
+
+
 def _real(df: pd.DataFrame, col: str) -> pd.Series:
     return metrics.real_returns(df[col], df["pi"])
 

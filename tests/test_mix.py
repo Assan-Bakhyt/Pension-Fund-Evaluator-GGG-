@@ -82,9 +82,23 @@ def test_annual_rebalance_differs_in_a_known_toy_case():
     assert bh > rb
 
 
-@pytest.mark.skip(reason="TODO (team, YELLOW): two-asset toy mix with returns and expected values computed by hand")
 def test_two_asset_toy_mix_hand_computed():
-    ...
+    """
+    Hand-computed (Claude Code with the instructor's permission, AI_USE.md 2026-12-11). 60% ENPF (E), 40% A, buy-and-hold.
+    Month 1: E +1%, A +10% -> E 0.6·1.01 = 0.606, A 0.4·1.10 = 0.44, total 1.046 -> r₁ = 4.6% (= 0.6·1% + 0.4·10%).
+    Month 2: E +2%, A −5% -> E 0.606·1.02 = 0.61812, A 0.44·0.95 = 0.418, total 1.03612 -> r₂ = 1.03612/1.046 − 1.
+    Weights in month 2 have drifted: A 0.44/1.046 = 42.07%, so r₂ ≠ 0.6·2% + 0.4·(−5%) = −0.8%.
+    Contribution of A in ₸ for 1 000 000: 1 000 000·(0.418 − 0.4) = 18 000; of E: 1 000 000·(0.61812 − 0.6) = 18 120.
+    """
+    df = frame(E=[0.01, 0.02], A=[0.10, -0.05])
+    parts = mx.buy_and_hold(df, {"E": 0.6, "A": 0.4})
+    r = mx.mix_returns(parts)
+    assert r.iloc[0] == pytest.approx(0.046, abs=1e-12)
+    assert r.iloc[1] == pytest.approx(1.03612 / 1.046 - 1, abs=1e-12)
+    assert r.iloc[1] != pytest.approx(-0.008, abs=1e-6)
+    got = {c["key"]: c["gain_kzt"] for c in mx.contributions(parts, {"E": 0.6, "A": 0.4}, 1_000_000)}
+    assert got["A"] == pytest.approx(18_000, abs=1e-6) and got["E"] == pytest.approx(18_120, abs=1e-6)
+    assert sum(got.values()) == pytest.approx(1_000_000 * (1.03612 - 1), abs=1e-6)     # = total gain 36 120
 
 
 # --- diversification effect (8.5) ---

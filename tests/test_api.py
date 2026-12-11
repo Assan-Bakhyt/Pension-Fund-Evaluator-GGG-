@@ -147,14 +147,15 @@ def test_only_enpf_is_ticked_at_start_and_logos_are_served(client):
             assert client.get("/" + e["logo"]).status_code == 200, e["logo"]
 
 
-def test_strategy_weights_sum_to_one_and_the_test_period_stays_closed(client):
+def test_strategy_weights_sum_to_one_and_the_backtest_ends_where_evidence_ends(client):
     d = client.get("/api/strategy?age=45&amount=3000000").json()
     today, bt = d["today"], d["backtest"]
     assert sum(today["weights"].values()) == pytest.approx(1.0)
     assert all(w >= 0 for w in today["weights"].values())
     assert sum(today["kzt"].values()) == pytest.approx(3_000_000)
-    assert bt["test_locked"] is True
-    assert bt["window"]["end"] <= config.WINDOWS["validation"][1]
+    assert bt["test_locked"] is (not config.TEST_OPENED)
+    last = config.WINDOWS["test" if config.TEST_OPENED else "validation"][1]
+    assert bt["window"]["end"] <= last
     assert set(bt["portfolios"]) == {"strategy", "benchmark", "equal", "gmv"}
 
 

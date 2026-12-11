@@ -593,6 +593,10 @@ export default function Advisor() {
             <ResultHero label={a.doNothingHero(share(d.nbrk))} items={[]}>
               {d.breach.includes("no_manager") ? a.doNothingNoManager(share(d.nbrk), share(d.private))
                 : a.doNothingText(share(d.nbrk), why(d.breach))}
+              {d.comparisons.benchmark.real_floor_ok != null && (
+                <p className="mt-2">{a.doNothingNbk(d.comparisons.benchmark.real_hist == null ? "—"
+                  : pct(d.comparisons.benchmark.real_hist, 2, true), d.comparisons.benchmark.real_floor_ok,
+                  s.limit == null ? null : d.comparisons.benchmark.limit_ok ?? null)}</p>)}
             </ResultHero>
             <WindowNote d={d} />
             <Comparisons d={d} />
