@@ -6,6 +6,7 @@ import DataPage from "./pages/DataPage";
 import Forecast from "./pages/Forecast";
 import Mix from "./pages/Mix";
 import Overview from "./pages/Overview";
+import Personal from "./pages/Personal";
 import Risk from "./pages/Risk";
 import Strategy from "./pages/Strategy";
 import RuleLab from "./pages/RuleLab";
@@ -17,6 +18,7 @@ import { useTheme } from "./theme";
 
 const ROUTES = [
   { id: "strategy", el: <Strategy /> },
+  { id: "personal", el: <Personal /> },
   { id: "overview", el: <Overview /> },
   { id: "mix", el: <Mix /> },
   { id: "risk", el: <Risk /> },

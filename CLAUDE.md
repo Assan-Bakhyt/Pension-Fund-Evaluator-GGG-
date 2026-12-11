@@ -26,11 +26,12 @@
 | | `core/views.py` | Сборка всех JSON-ответов экранов, общее окно |
 | | `core/drill.py`, `data/csv_loader.py` | Final F5: замороженное B1 на незнакомом CSV (относительные окна, DATA_MISSING, журнал проблем данных) |
 | | `core/ledger.py` | Строка forward ledger (signal / position) |
+| | `core/profile.py` | Personalized Strategy (`objective: "personal"`): HCR, RC, RT, c(H), s, σ_target, recovery, таблица решений (DECISIONS #58–#59, METHODS §P) |
 | API | `app.py` | FastAPI-эндпоинты + раздача SPA из `frontend/dist/` |
 | UI | `frontend/src/` | `api.ts` (TS-типы ответов + клиент), `state.tsx` (общий выбор), `entities.tsx` (реестр, picker, eligibility), `format.ts` (только форматирование), `i18n.tsx` (EN/RU/KZ), `pages/*.tsx`, `components/ui.tsx` |
 | Тесты | `tests/` | Known-answer на синтетике (`synthetic_data.py`), API, eligibility, mix, снапшот, canary |
 | Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py`, `run_drill.py`, `forward_ledger.py`, `bootstrap_sensitivity.py` |
-| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#54); источники данных |
+| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#59); источники данных |
 
 ### API (`app.py`)
 | Метод | Путь | Ядро |
@@ -43,6 +44,7 @@
 | POST | `/api/mix` (`MixIn`) | `views.mix`; `MixError` → **422** `{code, message}` |
 | POST | `/api/forecast` (`ForecastIn`) | `views.forecast` |
 | GET | `/api/rulelab`, `/api/trials` | `build_rule_lab()` (то же, что пишет `evidence/`) |
+| POST | `/api/advisor` (`AdvisorInputs`) | `advisor.calculate`; `objective: "personal"` → `profile.personal` (вкладка «Персональная стратегия», `#/personal`) |
 
 Ответы кэшируются `lru_cache` по сигнатуре снимка (`enpf.snapshot_signature()`). `keys` — отмеченные фонды через запятую; `manager` обязан входить в `keys`.
 
@@ -105,13 +107,19 @@
 - Состав фондов = список карточки (`advisor.FUNDS`, R2/R7), сверяется с реестром (`outside_universe`); расчёт стартует с текущего месяца и подписан как сценарий; цель по умолчанию — минимум колебаний (DECISIONS #48).
 - `scripts/make_evidence.py` **дописывает строки в trials.csv при каждом запуске** — запускать только при изменении данных/правила; `--no-trials` пересобирает файлы без записи.
 
+### Personalized Strategy (вкладка `#/personal`, `core/profile.py`) — DECISIONS #58–#59, METHODS §P
+- Очередь 1 ТЗ `docs/brief/PFE_TZ_Personalized_Strategy.md`: шестой режим Advisor; параметры — `config/advisor_demo.json` → `personal` (допущения модели). Оценки, сетка, стрессы — из `advisor.py`; B1 и пять целей не меняются.
+- s = min(RC, RT, c(H)); σ_target на базовой сетке (лимит 40% на частного УИП); фильтры: реальная доходность (если ≥ 13 мес. до пенсии), L, recovery; выбор — max wᵀμ, tie-break σ → стресс → HHI → первая точка; INFEASIBLE → Do Nothing, риск не повышается.
+- Профиль клиента (возраст, пол, накопления, ОПВ/зарплата, работа) общий со вкладкой «Стратегия» (`state.tsx`, только сессия).
+- На текущих данных 100% НБК не проходит фильтр инфляции → правила KEEP_ENPF не срабатывают, все контрольные клиенты — TRANSFER_CAUTION (#59, записано в тестах).
+
 ## 3. Команды
 
 ```powershell
 # backend (из корня PENSION-FUND-)
 python -m venv .venv; .venv\Scripts\Activate.ps1; pip install -r requirements.txt
 python app.py                        # http://127.0.0.1:8000 (--no-browser, --port N)
-pytest -v                            # все тесты (сейчас: 258 passed, 0 skipped)
+pytest -v                            # все тесты (сейчас: 289 passed, 0 skipped)
 
 # frontend
 cd frontend; npm install
@@ -127,6 +135,7 @@ python scripts/make_evidence.py      # после обновления данн�
 python scripts/run_drill.py NEW.csv --with-tests   # drill; пишет trials_drill.csv (--no-trials для репетиций)
 python scripts/forward_ledger.py     # dry run; --append пишет forward_ledger.csv (первую строку — только команда при freeze)
 python scripts/bootstrap_sensitivity.py   # annex/bootstrap_sensitivity.csv
+python scripts/personal_sensitivity.py    # annex/personal_sensitivity.csv (T-15, Personalized Strategy)
 python scripts/dossier_numbers.py --write  # числа DOSSIER.md и RESULT_CARD.md из evidence/ (тест проверяет)
 python scripts/export_dossier.py     # docs/dossier/DOSSIER.pdf
 ```
