@@ -44,15 +44,97 @@ function EvidenceBlock({ id, b }: { id: string; b: EBlock }) {
   const t = useT();
   const ok = b.status === "ok";
   return (
-    <Card as="article" className="flex flex-col gap-3">
+    <Card as="article" className={`flex flex-col gap-3${id === "E1" || id === "E4" ? " md:col-span-2" : ""}`}>
       <div className="flex items-center justify-between gap-2">
         <span className="num font-mono text-sm font-medium text-ink">{id}</span>
         <Badge tone={ok ? "good" : "neutral"}>{ok ? t.lab.generated : t.lab.awaiting}</Badge>
       </div>
       <p className="text-sm text-ink-2">{t.common.e[id] ?? b.title}</p>
+      {id === "E1" && ok && <E1 b={b} />}
+      {id === "E2" && ok && <E2 b={b} />}
+      {id === "E3" && ok && <E3 b={b} />}
+      {id === "E4" && ok && <E4 b={b} />}
+      {id === "E5" && ok && <E5 b={b} />}
       {id === "E6" && ok && <E6 b={b} />}
       {id === "E7" && ok && <E7 b={b} />}
+      {id === "E8" && ok && <E8 b={b} />}
     </Card>
+  );
+}
+
+type Row = Record<string, number | null>;
+const p2 = (x: unknown) => (x == null ? "—" : pct(x as number, 2));
+const n2 = (x: unknown) => (x == null ? "—" : num(x as number));
+
+/** E1: the headline table, same window for every portfolio (numbers from the API, formatted only). */
+function E1({ b }: { b: EBlock }) {
+  const ev = useT().lab.ev;
+  const c = ev.cols;
+  const w = b.window as { start: string; end: string; months: number };
+  const others = b.others as Record<string, Row>;
+  const rows: [string, Row][] = [["rule", b.rule as Row], ["benchmark", b.benchmark as Row], ["equal", others.equal], ["gmv", others.gmv]];
+  const o = b.objectives as { vol_below_benchmark: boolean; real_cagr_nonnegative: boolean };
+  return (
+    <>
+      <p className="text-xs text-steel">{ev.window(w.start, w.end, w.months)}</p>
+      <Table head={[c.portfolio, c.vol, c.real, c.mdd, c.sharpe, c.transfers]} align={["l", "r", "r", "r", "r", "r"]}
+        rows={rows.map(([k, r]) => [ev.rows[k], p2(r.vol), p2(r.real_cagr), p2(r.mdd), `${n2(r.sharpe)} ± ${n2(r.sharpe_se)}`, String(r.transfers ?? "—")])} />
+      <p className="text-xs text-steel">{ev.r8(o.vol_below_benchmark, o.real_cagr_nonnegative)}</p>
+    </>
+  );
+}
+
+function E2({ b }: { b: EBlock }) {
+  const ev = useT().lab.ev;
+  return <p className="text-sm text-ink">{ev.e2(n2(b.point), n2(b.lo), n2(b.hi), b.zero_inside as boolean | null)}</p>;
+}
+
+function E3({ b }: { b: EBlock }) {
+  const ev = useT().lab.ev;
+  const c = ev.cols;
+  const levels = b.levels as Row[];
+  return (
+    <>
+      <Table head={[c.cost, c.vol, c.real, c.adv]} align={["l", "r", "r", "r"]}
+        rows={levels.map((r) => [pct(r.c as number, 1), p2(r.vol), p2(r.real_cagr), p2(r.advantage_cagr)])} />
+      <p className="text-xs text-steel">{ev.breakEven(p2(b.break_even_cost))}</p>
+    </>
+  );
+}
+
+function E4({ b }: { b: EBlock }) {
+  const t = useT();
+  const c = t.lab.ev.cols;
+  const ws = b.windows as (Row & { window: string; start: string; end: string })[];
+  return (
+    <Table head={[c.window, c.months, c.volRule, c.volBench, c.sdiff]} align={["l", "r", "r", "r", "r"]}
+      rows={ws.map((r) => [`${t.lab.samples[r.window] ?? r.window} (${r.start} – ${r.end})`, String(r.months), p2(r.vol), p2(r.vol_benchmark), n2(r.sharpe_diff)])} />
+  );
+}
+
+function E5({ b }: { b: EBlock }) {
+  const ev = useT().lab.ev;
+  const c = ev.cols;
+  const vs = b.variants as Record<string, Row>;
+  return (
+    <>
+      <Table head={[c.variant, c.vol, c.real, c.sharpe.split(" ")[0], c.transfers]} align={["l", "r", "r", "r", "r"]}
+        rows={Object.entries(vs).map(([k, r]) => [k, p2(r.vol), p2(r.real_cagr), n2(r.sharpe), String(r.transfers ?? "—")])} />
+      <p className="text-xs text-steel">{ev.spread(n2(b.spread))}</p>
+    </>
+  );
+}
+
+function E8({ b }: { b: EBlock }) {
+  const ev = useT().lab.ev;
+  const c = ev.cols;
+  const w = b.window as { start: string; end: string; months: number };
+  const row = (k: string) => { const r = b[k] as Row; return [ev.rows[k], p2(r.worst_month), p2(r.var)]; };
+  return (
+    <>
+      <p className="text-xs text-steel">{ev.window(w.start, w.end, w.months)}</p>
+      <Table head={["", c.worst, c.var]} align={["l", "r", "r"]} rows={[row("rule"), row("benchmark")]} />
+    </>
   );
 }
 
@@ -107,7 +189,7 @@ export default function RuleLab() {
             <div className="flex flex-wrap items-end gap-5">
               <Segmented label={t.lab.window} value={win} onChange={setWin}
                 options={["train", "validation", "test"].map((v) => ({
-                  value: v, label: v === "test" ? `${t.lab.samples.test} 🔒` : t.lab.samples[v],
+                  value: v, label: v === "test" && d.test_locked ? `${t.lab.samples.test} 🔒` : t.lab.samples[v],
                   disabled: v === "test" ? d.test_locked : !windows[v]?.[0],
                   title: v === "test" && d.test_locked ? t.lab.testLocked : !windows[v]?.[0] ? t.lab.setDates : undefined }))} />
               <Segmented label={t.lab.cost} value={cost} onChange={setCost} disabled={!ready}
