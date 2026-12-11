@@ -126,14 +126,11 @@ body { margin: 0; font-family: var(--font-sans); font-feature-settings: "cv11" 1
 
 html { scroll-behavior: smooth; }
 
-/* Page content rises in gently, one block after another */
+/* Blocks rise in when they scroll into view (reveal.ts adds .reveal, then .in when visible) */
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.page > * { animation: rise .42s cubic-bezier(.2,.7,.2,1) both; }
-.page > *:nth-child(2) { animation-delay: .05s; }
-.page > *:nth-child(3) { animation-delay: .10s; }
-.page > *:nth-child(4) { animation-delay: .15s; }
-.page > *:nth-child(5) { animation-delay: .20s; }
-.page > *:nth-child(n+6) { animation-delay: .25s; }
+@keyframes reveal { from { opacity: 0; transform: translateY(28px) scale(.985); } to { opacity: 1; transform: none; } }
+.reveal { opacity: 0; }
+.reveal.in { animation: reveal .7s cubic-bezier(.2,.7,.2,1) both; }
 .details-body { animation: rise .3s ease-out both; }
 
 /* Skeleton shimmer while the first numbers load */
@@ -194,6 +191,7 @@ details[open] > :not(summary) { animation: rise .32s ease-out both; }
 .float-in { animation: float-in .7s cubic-bezier(.2,.7,.2,1) .15s both; }
 
 @media (prefers-reduced-motion: reduce) {
+  .reveal { opacity: 1 !important; }
   html { scroll-behavior: auto; }
   * { transition: none !important; animation: none !important; }
 }
@@ -228,6 +226,7 @@ input::placeholder { color: var(--c-steel); opacity: 1; }
 
 /* Print ("Download PDF" = the browser's Save as PDF): only the page content, no menu, no buttons, no folds */
 @media print {
+  .reveal { opacity: 1 !important; animation: none !important; transform: none !important; }
   header, footer, nav, .no-print { display: none !important; }
   body, html { background: #fff !important; }
   .page > * { animation: none !important; }
