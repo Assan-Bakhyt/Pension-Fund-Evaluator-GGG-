@@ -40,7 +40,7 @@ Rule in one line: once a year (from 2023-03) take the last 24 monthly returns of
 ## D3. Evidence (3 pages)
 
 <!-- BEGIN generated:window -->
-Evaluation window: **2023-04 – 2025-03 (24 months)**, the same for the rule, every benchmark and every block below. Test period opened: **not yet (closed)**.
+Evaluation window: **2023-04 – 2026-08 (41 months)**, the same for the rule, every benchmark and every block below. Test period opened: **2026-12-11**.
 <!-- END generated:window -->
 
 **E1 Headline (Product Card: annualised volatility)**
@@ -48,18 +48,18 @@ Evaluation window: **2023-04 – 2025-03 (24 months)**, the same for the rule, e
 <!-- BEGIN generated:e1 -->
 | Portfolio | Volatility (headline) | Real CAGR | CAGR | Max drawdown | Sharpe ± SE | Share outside NBK | Transfers |
 |---|---|---|---|---|---|---|---|
-| Rule B1 (frozen) | 3.84% | 1.61% | 11.52% | -1.97% | -0.88 ± 0.72 | 0.0% | 0 |
-| 100% ENPF/NBK | 3.84% | 1.61% | 11.52% | -1.97% | -0.88 ± 0.72 | 0.0% | 0 |
-| Equal weight | 2.91% | 3.30% | 13.38% | -0.33% | -0.60 ± 0.71 | 75.1% | 2 |
-| Minimum variance (GMV) | 3.43% | 2.45% | 12.45% | -1.00% | -0.74 ± 0.72 | 42.3% | 2 |
+| Rule B1 (frozen) | 3.43% | 2.04% | 12.28% | -1.97% | -0.98 ± 0.55 | 41.5% | 2 |
+| 100% ENPF/NBK | 4.02% | 0.71% | 10.81% | -1.97% | -1.15 ± 0.56 | 0.0% | 0 |
+| Equal weight | 2.89% | 2.97% | 13.29% | -0.33% | -0.85 ± 0.55 | 77.2% | 4 |
+| Minimum variance (GMV) | 3.17% | 2.54% | 12.82% | -1.00% | -0.91 ± 0.55 | 66.2% | 4 |
 
-R8: volatility below the benchmark — False; real CAGR ≥ 0 — True. Decisions: 2023-03 → Do Nothing; 2024-03 → Do Nothing.
+R8: volatility below the benchmark — True; real CAGR ≥ 0 — True. Decisions: 2023-03 → Do Nothing; 2024-03 → Do Nothing; 2025-03 → feasible; 2026-03 → feasible.
 <!-- END generated:e1 -->
 
 **E2 Is the difference distinguishable from zero?**
 
 <!-- BEGIN generated:e2 -->
-Sharpe difference (rule − benchmark) 0.00, 90% paired circular block bootstrap interval [0.00; 0.00] (block 6, 2000 draws, seed 20261118, 24 months); p = 1.00; zero inside: True.
+Sharpe difference (rule − benchmark) 0.17, 90% paired circular block bootstrap interval [-0.31; 0.66] (block 6, 2000 draws, seed 20261118, 41 months); p = 0.58; zero inside: True.
 <!-- END generated:e2 -->
 
 **E3 Costs**
@@ -67,11 +67,11 @@ Sharpe difference (rule − benchmark) 0.00, 90% paired circular block bootstrap
 <!-- BEGIN generated:e3 -->
 | Cost per unit of one-way turnover | Volatility | Real CAGR | Sharpe | CAGR advantage |
 |---|---|---|---|---|
-| 0.0% | 3.84% | 1.61% | -0.88 | 0.00% |
-| 0.1% | 3.84% | 1.61% | -0.88 | 0.00% |
-| 0.5% | 3.84% | 1.61% | -0.88 | 0.00% |
+| 0.0% | 3.43% | 2.04% | -0.98 | 1.46% |
+| 0.1% | 3.43% | 2.01% | -0.99 | 1.42% |
+| 0.5% | 3.44% | 1.85% | -1.03 | 1.25% |
 
-Break-even cost: —.
+Break-even cost: 3.40%.
 <!-- END generated:e3 -->
 
 **E4 Sub-windows**
@@ -81,7 +81,8 @@ Break-even cost: —.
 |---|---|---|---|---|
 | train (2023-04 – 2024-03) | 12 | 2.85% | 2.85% | 0.00 |
 | validation (2024-04 – 2025-03) | 12 | 4.77% | 4.77% | 0.00 |
-| train+validation (2023-04 – 2025-03) | 24 | 3.84% | 3.84% | 0.00 |
+| test (2025-04 – 2026-08) | 17 | 2.85% | 4.37% | 0.30 |
+| all (2023-04 – 2026-08) | 41 | 3.43% | 4.02% | 0.17 |
 <!-- END generated:e4 -->
 
 **E5 Neighbours (look-back 12 / 24 / 36, sample covariance)**
@@ -89,35 +90,35 @@ Break-even cost: —.
 <!-- BEGIN generated:e5 -->
 | Variant | Volatility | Real CAGR | Sharpe | Transfers |
 |---|---|---|---|---|
-| L12-ledoit_wolf | 3.06% | 3.23% | -0.59 | 1 |
-| L24-ledoit_wolf | 3.84% | 1.61% | -0.88 | 0 |
-| L36-ledoit_wolf | 3.84% | 1.61% | -0.88 | 0 |
-| L24-sample | 3.84% | 1.61% | -0.88 | 0 |
+| L12-ledoit_wolf | 2.89% | 3.41% | -0.71 | 3 |
+| L24-ledoit_wolf | 3.43% | 2.04% | -0.98 | 2 |
+| L36-ledoit_wolf | 3.77% | 1.77% | -0.96 | 1 |
+| L24-sample | 3.41% | 2.22% | -0.94 | 2 |
 
-Spread of Sharpe across look-backs: 0.28.
+Spread of Sharpe across look-backs: 0.27.
 <!-- END generated:e5 -->
 
 **E6 Windows and the test period**
 
 <!-- BEGIN generated:e6 -->
-Warm-up 2021-04 – 2023-03, train 2023-04 – 2024-03, validation 2024-04 – 2025-03, test 2025-04 – 2026-08; test opened: not yet (closed).
+Warm-up 2021-04 – 2023-03, train 2023-04 – 2024-03, validation 2024-04 – 2025-03, test 2025-04 – 2026-08; test opened: 2026-12-11.
 <!-- END generated:e6 -->
 
 **E7 Trials**
 
 <!-- BEGIN generated:e7 -->
-trials.csv: 8 rows (E7: 8 configurations, best Sharpe -1.56, expected best of noise 0.00); trials_drill.csv (post-freeze drill runs): 0 rows.
+trials.csv: 20 rows = 4 configurations (B1-L12-ledoit_wolf, B1-L24-ledoit_wolf, B1-L24-sample, B1-L36-ledoit_wolf) × samples (test, train, validation), logged on 2026-11-27, 2026-12-11; trials_drill.csv (post-freeze drill runs): 0 rows. In-sample (train) Sharpe over 8 rows: best -1.56, median -1.56, spread (SD) 0.00; Sharpe expected from the best of that many noise rules: 0.00 — every configuration gave the same train result (Do Nothing at both train decisions), so there was nothing to pick between and no selection bias to correct.
 <!-- END generated:e7 -->
 
 **E8 Downside**
 
 <!-- BEGIN generated:e8 -->
-Historical 5% VaR and worst month, 2023-04 – 2025-03:
+Historical 5% VaR and worst month, 2023-04 – 2026-08:
 
 | | Worst month | VaR |
 |---|---|---|
-| Rule | -1.25% | -0.77% |
-| 100% ENPF/NBK | -1.25% | -0.77% |
+| Rule | -1.25% | -0.39% |
+| 100% ENPF/NBK | -1.25% | -0.93% |
 <!-- END generated:e8 -->
 
 **Robustness of the Compare screen's intervals to the bootstrap block length**
@@ -153,7 +154,7 @@ Interpretation: [TEAM — one short paragraph per block; note that on train + va
 **Forward ledger**
 
 <!-- BEGIN generated:ledger -->
-forward_ledger.csv: not started yet.
+forward_ledger.csv: 1 rows, last data through 2026-09 (signal BCC=0.7317;CENTRAS=0.2662;HF=0.0021).
 <!-- END generated:ledger -->
 
 ## D6. Appendices

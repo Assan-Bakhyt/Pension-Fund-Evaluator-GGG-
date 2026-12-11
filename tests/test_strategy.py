@@ -157,13 +157,19 @@ def test_weights_never_earn_their_own_decision_month():
     assert f.index[0] == IDX[25]                                  # decided at the close of t, held from t + 1
 
 
-# --- the test period stays closed (E6) ---
+# --- the test period (E6): opened once, after the freeze ---
+
+def test_the_test_period_was_opened_once():
+    assert len(config.TEST_OPENED) == 1                         # GA2 "test once": a second date must be declared
+    assert config.TEST_OPENED[0] >= "2026-12-11"                # not before the freeze (DECISIONS #55, #57)
+
 
 def test_backtests_stop_at_the_end_of_validation_while_the_test_is_closed():
-    assert config.TEST_OPENED == []
-    end = evidence.evaluation_end(config.WINDOWS, config.TEST_OPENED)
+    end = evidence.evaluation_end(config.WINDOWS, [])
     assert str(end) == config.WINDOWS["validation"][1]
     assert evidence.strategy_decisions(config.STRATEGY, end)[-1] < end
+    opened = evidence.evaluation_end(config.WINDOWS, ["2026-12-11"])
+    assert str(opened) == config.WINDOWS["test"][1]
 
 
 def test_opening_the_test_adds_a_test_window_and_test_trials():

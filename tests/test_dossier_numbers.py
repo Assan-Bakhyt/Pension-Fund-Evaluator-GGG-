@@ -13,12 +13,15 @@ def script():
     return mod
 
 
-def test_dossier_numbers_match_the_evidence_files():
+def test_dossier_and_result_card_numbers_match_the_evidence_files():
     mod = script()
-    text = mod.DOSSIER.read_text(encoding="utf-8")
-    new, missing = mod.render(text, mod.blocks())
-    assert not missing
-    assert new == text, "run: python scripts/dossier_numbers.py --write"
+    values = mod.blocks()
+    for path in mod.FILES:
+        text = path.read_text(encoding="utf-8")
+        new, missing = mod.render(text, values)
+        assert not missing, (path.name, missing)
+        assert mod.BLOCK.search(text), f"{path.name} has no generated block"
+        assert new == text, f"{path.name}: run python scripts/dossier_numbers.py --write"
 
 
 def test_a_typed_number_inside_a_block_is_caught():

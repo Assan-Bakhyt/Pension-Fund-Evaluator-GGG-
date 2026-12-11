@@ -2,7 +2,7 @@
 Every number in the dossier comes from a file, never from typing (Final D3: "final numbers, same window everywhere").
 
   python scripts/dossier_numbers.py            # check: exit 1 if a generated block differs from evidence/
-  python scripts/dossier_numbers.py --write    # refill the blocks in docs/dossier/DOSSIER.md
+  python scripts/dossier_numbers.py --write    # refill the blocks in docs/dossier/DOSSIER.md and RESULT_CARD.md
 
 A block is the text between  <!-- BEGIN generated:NAME -->  and  <!-- END generated:NAME -->. Everything outside the
 blocks (the team's words: D1, D5, verdicts) is never touched. Sources: evidence/computed.json, evidence/e6.csv,
@@ -22,6 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pfe import config  # noqa: E402
 
 DOSSIER = config.ROOT / "docs" / "dossier" / "DOSSIER.md"
+RESULT_CARD = config.ROOT / "RESULT_CARD.md"
+FILES = [DOSSIER, RESULT_CARD]
 BLOCK = re.compile(r"(<!-- BEGIN generated:(?P<name>[\w-]+) -->\n)(?P<body>.*?)(<!-- END generated:(?P=name) -->)", re.S)
 
 
@@ -86,9 +88,21 @@ def blocks() -> dict:
     e7 = rows_csv(config.EVIDENCE_DIR / "e7.csv")
     n_trials = len(rows_csv(config.TRIALS_PATH))
     n_drill = len(rows_csv(config.DRILL["trials_path"]))
-    out["e7"] = (f"trials.csv: {n_trials} rows" + (f" (E7: {e7[0]['trials']} configurations, best Sharpe "
-                 f"{num(float(e7[0]['best_sharpe']))}, expected best of noise {num(float(e7[0]['expected_best_noise_sharpe']))})"
-                 if e7 else "") + f"; trials_drill.csv (post-freeze drill runs): {n_drill} rows.")
+    tr = rows_csv(config.TRIALS_PATH)
+    configs = sorted({r["config_id"] for r in tr})
+    dates = sorted({r["date"] for r in tr})
+    samples = sorted({r["sample"] for r in tr})
+    line = (f"trials.csv: {n_trials} rows = {len(configs)} configurations ({', '.join(configs)}) × samples "
+            f"({', '.join(samples)}), logged on {', '.join(dates)}; trials_drill.csv (post-freeze drill runs): {n_drill} rows.")
+    if e7:
+        x = e7[0]
+        std = float(x["sharpe_std"]) if x["sharpe_std"] else None
+        line += (f" In-sample (train) Sharpe over {x['train_trials']} rows: best {num(float(x['best_sharpe']))}, median "
+                 f"{num(float(x['median_sharpe']))}, spread (SD) {num(std)}; Sharpe expected from the best of that many "
+                 f"noise rules: {num(float(x['expected_best_noise_sharpe']))}"
+                 + (" — every configuration gave the same train result (Do Nothing at both train decisions), so "
+                    "there was nothing to pick between and no selection bias to correct." if std == 0 else "."))
+    out["e7"] = line
     out["e8"] = "\n".join([f"Historical {int(e8['level'] * 100)}% VaR and worst month, {e8['window']['start']} – {e8['window']['end']}:",
                            "", "| | Worst month | VaR |", "|---|---|---|",
                            f"| Rule | {pct(e8['rule']['worst_month'])} | {pct(e8['rule']['var'])} |",
@@ -103,6 +117,22 @@ def blocks() -> dict:
              "", "| Manager | M² | " + " | ".join(f"block {b}" for b in blocks_) + " |", "|---|---|" + "---|" * len(blocks_)]
             + [f"| {m} | {pct(float(get[(m, blocks_[0])]['m2']))} | "
                + " | ".join(num(float(get[(m, b)]["p_holm"])) for b in blocks_) + " |" for m in managers])
+    cost = e3["levels"][-1]
+    win4 = {x["window"]: x for x in e4["windows"]}
+    test = win4.get("test")
+    out["rc-numbers"] = "\n".join([
+        f"Rule: B1 (frozen, tag freeze-w13) on ENPF/NBK and the open private managers, {w['start']}–{w['end']}, monthly "
+        f"({w['months']} months; test period {config.WINDOWS['test'][0]}–{config.WINDOWS['test'][1]} opened "
+        f"{', '.join(config.TEST_OPENED) or 'not yet'}).",
+        f"Result: the rule earned {pct(e1['rule']['cagr'])} a year ({pct(e1['rule']['real_cagr'])} after inflation) against "
+        f"{pct(e1['benchmark']['cagr'])} ({pct(e1['benchmark']['real_cagr'])}) for 100% ENPF/NBK, with volatility "
+        f"{pct(e1['rule']['vol'])} against {pct(e1['benchmark']['vol'])}; maximum drawdown {pct(e1['rule']['mdd'])} against "
+        f"{pct(e1['benchmark']['mdd'])}; net of costs of {pct(cost['c'], 1)} per unit of turnover the advantage is "
+        f"{pct(cost['advantage_cagr'])} a year; break-even cost {pct(e3['break_even_cost'])}.",
+        f"Sharpe difference {num(e2['point'])}, {int(e2['level'] * 100)}% interval [{num(e2['lo'])}, {num(e2['hi'])}], "
+        f"zero inside: {e2['zero_inside']}."
+        + (f" Test window alone: volatility {pct(test['vol'])} against {pct(test['vol_benchmark'])}, Sharpe difference "
+           f"{num(test['sharpe_diff'])}." if test else "")])
     ledger = rows_csv(config.FORWARD_LEDGER_PATH)
     out["ledger"] = (f"forward_ledger.csv: {len(ledger)} rows, last data through {ledger[-1]['data_through']} "
                      f"(signal {ledger[-1]['signal']})." if ledger else "forward_ledger.csv: not started yet.")
@@ -126,23 +156,24 @@ def main(argv=None) -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     p.add_argument("--write", action="store_true")
-    p.add_argument("--path", default=str(DOSSIER))
+    p.add_argument("--path", action="append", help="file(s) to check or fill (default: DOSSIER.md and RESULT_CARD.md)")
     args = p.parse_args(argv)
-    path = Path(args.path)
-    text = path.read_text(encoding="utf-8")
-    new, missing = render(text, blocks())
-    if missing:
-        print(f"no source for block(s): {missing}")
-    if args.write:
-        path.write_text(new, encoding="utf-8")
-        print(f"{path.name}: {len(BLOCK.findall(new))} generated blocks refilled")
-        return 0
-    if new != text:
-        print(f"{path.name}: generated numbers differ from evidence/ — run with --write (or regenerate evidence first)")
-        return 1
-    print(f"{path.name}: every generated block matches evidence/")
-    return 0
-
+    values, status = blocks(), 0
+    for path in [Path(x) for x in args.path] if args.path else FILES:
+        text = path.read_text(encoding="utf-8")
+        new, missing = render(text, values)
+        if missing:
+            print(f"{path.name}: no source for block(s): {missing}")
+            status = 1
+        if args.write:
+            path.write_text(new, encoding="utf-8")
+            print(f"{path.name}: {len(BLOCK.findall(new))} generated blocks refilled")
+        elif new != text:
+            print(f"{path.name}: generated numbers differ from evidence/ — run with --write (or regenerate evidence first)")
+            status = 1
+        else:
+            print(f"{path.name}: every generated block matches evidence/")
+    return status
 
 if __name__ == "__main__":
     raise SystemExit(main())

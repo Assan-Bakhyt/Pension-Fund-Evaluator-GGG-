@@ -149,7 +149,7 @@ WINDOWS = {                    # E6: chronological warm-up / train / validation 
     "test": ("2025-04", "2026-08"),
 }
 COSTS = [0.0, 0.001, 0.005]    # E3: cost c per unit of one-way turnover: base 0%, stress 0.1% and 0.5% (B1) — DECISIONS #39
-TEST_OPENED = []               # E6: dates the test period was opened (the TEAM appends; also in DECISIONS.md).
+TEST_OPENED = ["2026-12-11"]   # E6: dates the test period was opened — ONCE, after the freeze (DECISIONS #57).
                                # While empty, no return of the test months is used in any backtest or evidence.
 E4_STARTS = []                 # not used since B1: E4 = the train, validation and train+validation sub-windows
 
