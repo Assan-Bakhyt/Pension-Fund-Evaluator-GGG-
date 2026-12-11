@@ -97,15 +97,14 @@ details", stresses, filters PASS/FAIL and recovery. Core `src/pfe/core/profile.p
 `objective: "personal"`, parameters `config/advisor_demo.json` → `personal`, method docs/METHODS.md §P, decisions
 #58–#59, sensitivity `python scripts/personal_sensitivity.py` → `annex/personal_sensitivity.csv`.
 
-## Pension Advisor Kazakhstan 2.0
+## Pension Advisor Kazakhstan 2.0 ("Compare yourself")
 
-После установки зависимостей (`python -m pip install -r requirements.txt`) запустите
-`python app.py` и откройте `http://127.0.0.1:8000`. Калькулятор доступен
-во вкладке «Стратегия», подраздел «Сравнить самому». Результаты прежней модели — в подразделе
-«Правило B1».
+After installing the requirements (`python -m pip install -r requirements.txt`) run `python app.py` and open
+`http://127.0.0.1:8000`. The calculator is the "Compare yourself" sub-section of the Strategy page
+(`#/strategy/compare`); the research rule B1 is the "Rule B1" sub-section (`#/strategy/b1`).
 
-Экспертные стресс-шоки (таблица R7 карточки) и значения ползунков по умолчанию
-находятся в `config/advisor_demo.json`. Доходности, риск и доли USD берутся из
-сохранённых данных ЕНПФ, валютный шок — из официальных курсов НБ РК
-(`data/raw/nbk_usd_kzt.xlsx`). Расчёт на 24 месяца — сценарий, а не прогноз. Excel с 125 сценариями доступен в блоке
-«Методология и Excel», включая таблицу демонстрационных допущений.
+The expert stress shocks (rule card table R7) and the slider defaults are in `config/advisor_demo.json`. Returns,
+risk and USD shares come from the saved ENPF data; the currency shock from official NBK rates
+(`data/raw/nbk_usd_kzt.xlsx`). The 24-month projection is a scenario, not a forecast. An Excel file with 125
+scenarios and the demo assumptions is linked under "Method and Excel". Model assumptions: `ASSUMPTIONS.md`;
+limitations: `LIMITATIONS.md`.

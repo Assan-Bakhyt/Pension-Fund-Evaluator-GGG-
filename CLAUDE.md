@@ -31,7 +31,7 @@
 | UI | `frontend/src/` | `api.ts` (TS-типы ответов + клиент), `state.tsx` (общий выбор), `entities.tsx` (реестр, picker, eligibility), `format.ts` (только форматирование), `i18n.tsx` (EN/RU/KZ), `pages/*.tsx`, `components/ui.tsx` |
 | Тесты | `tests/` | Known-answer на синтетике (`synthetic_data.py`), API, eligibility, mix, снапшот, canary |
 | Скрипты | `scripts/` | `fetch_data.py`, `make_evidence.py`, `make_annex.py`, `probe_enpf_ids.py`, `run_drill.py`, `forward_ledger.py`, `bootstrap_sensitivity.py` |
-| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#60); источники данных |
+| Док-ты | `docs/METHODS.md`, `DECISIONS.md`, `DATA.md` | Формулы; журнал решений (#1–#64); источники данных; `ASSUMPTIONS.md` (допущения), `LIMITATIONS.md` (ограничения) |
 
 ### API (`app.py`)
 | Метод | Путь | Ядро |
