@@ -92,10 +92,10 @@ function MixChart({ d }: { d: M }) {
             const s = style(k);
             const bench = k === meta.benchmark.key;
             return <Line key={k} type="monotone" dataKey={k} stroke={c.colour(k)} strokeWidth={bench ? s.width : 1.3} strokeOpacity={bench ? 1 : 0.7}
-              dot={false} isAnimationActive={false} />;
+              dot={false} isAnimationActive animationDuration={1100} animationEasing="ease-out" />;
           })}
           <Line type="monotone" dataKey="__mix" stroke={c.scenario} strokeWidth={meta.registry.scenario_line_width} strokeDasharray="7 4"
-            filter="url(#glow-mix)" dot={false} isAnimationActive={false} />
+            filter="url(#glow-mix)" dot={false} isAnimationActive animationDuration={1100} animationEasing="ease-out" />
         </LineChart>
       </ResponsiveContainer></div>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-steel">

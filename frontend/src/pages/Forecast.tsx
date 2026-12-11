@@ -28,10 +28,10 @@ function Fan({ opt, base, unit, mk }: { opt: FcOption; base: FcOption; unit: "no
           boxShadow: "0 10px 30px rgba(0,0,0,0.35)" }} labelStyle={{ color: "#5a6578", fontWeight: 600 }}
           labelFormatter={(a) => t.fc.ageTick(a)}
           formatter={(v: number | number[], k: string) => [Array.isArray(v) ? `${kztShort(v[0])} – ${kztShort(v[1])}` : kztShort(v), names[k] ?? k]} />
-        <Area type="monotone" dataKey="outer" stroke="none" fill={c.colour(mk)} fillOpacity={0.14} isAnimationActive={false} />
-        <Area type="monotone" dataKey="inner" stroke="none" fill={c.colour(mk)} fillOpacity={0.26} isAnimationActive={false} />
-        <Line type="monotone" dataKey="p50" stroke={c.colour(mk)} strokeWidth={3.2} filter="url(#glow-fan)" dot={false} isAnimationActive={false} />
-        <Line type="monotone" dataKey="enpf" stroke={c.palette.benchmark} strokeWidth={2.2} strokeDasharray="8 5" dot={{ r: 3, fill: c.palette.benchmark, strokeWidth: 0 }} isAnimationActive={false} />
+        <Area type="monotone" dataKey="outer" stroke="none" fill={c.colour(mk)} fillOpacity={0.14} isAnimationActive animationDuration={1100} animationEasing="ease-out" />
+        <Area type="monotone" dataKey="inner" stroke="none" fill={c.colour(mk)} fillOpacity={0.26} isAnimationActive animationDuration={1100} animationEasing="ease-out" />
+        <Line type="monotone" dataKey="p50" stroke={c.colour(mk)} strokeWidth={3.2} filter="url(#glow-fan)" dot={false} isAnimationActive animationDuration={1100} animationEasing="ease-out" />
+        <Line type="monotone" dataKey="enpf" stroke={c.palette.benchmark} strokeWidth={2.2} strokeDasharray="8 5" dot={{ r: 3, fill: c.palette.benchmark, strokeWidth: 0 }} isAnimationActive animationDuration={1100} animationEasing="ease-out" />
       </ComposedChart>
     </ResponsiveContainer></div>
   );

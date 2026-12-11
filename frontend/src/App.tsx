@@ -150,8 +150,8 @@ function Shell() {
         ${hidden ? "max-md:-translate-y-full max-md:shadow-none" : "translate-y-0"}`}
         onFocusCapture={() => setHidden(false)}>
         <div className="mx-auto grid max-w-[1240px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 pt-2 sm:px-8 md:flex md:min-h-[68px] md:gap-x-7 md:py-2">
-          <a href="#/home" className="flex min-w-0 items-center gap-2.5 text-[15px] font-bold tracking-[-0.01em] whitespace-nowrap text-ink no-underline md:text-[18px]">
-            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-navy dark:bg-hero" aria-hidden="true">
+          <a href="#/home" className="group flex min-w-0 items-center gap-2.5 text-[15px] font-bold tracking-[-0.01em] whitespace-nowrap text-ink no-underline md:text-[18px]">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-navy transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 dark:bg-hero" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--c-lime)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M3 17l6-6 4 4 8-8" /></svg>
             </span>
@@ -162,7 +162,7 @@ function Shell() {
               const on = m.on(route);
               return (
                 <a key={m.href} href={`#/${m.href}`} aria-current={on ? "page" : undefined}
-                  className={`flex items-center px-2.5 py-2 text-[15px] whitespace-nowrap no-underline transition-colors
+                  className={`flex items-center px-2.5 py-2 text-[15px] whitespace-nowrap no-underline transition-[color,box-shadow] duration-200 hover:shadow-[inset_0_-2px_0_var(--c-line)]
                     ${on ? "font-bold text-ink shadow-[inset_0_-2px_0_var(--c-ink)]" : "font-medium text-ink-2 hover:text-ink"}`}>
                   {d.nav[m.label]}
                 </a>);

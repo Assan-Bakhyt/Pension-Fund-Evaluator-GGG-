@@ -3,11 +3,18 @@ import { useT } from "../i18n";
 
 /** Button styles of the redesign (docs/DESIGN_SPEC.md): pill shapes; lime = the main action of a screen. */
 export const btn = {
-  cta: "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-lime px-7 text-[16px] font-bold text-lime-ink no-underline transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-45",
-  dark: "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-navy px-7 text-[16px] font-bold text-navy-fg no-underline transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45",
-  outline: "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-ink bg-card px-6 text-[15px] font-semibold text-ink no-underline transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-45",
-  ghost: "inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-semibold text-ink-2 no-underline hover:text-ink disabled:invisible",
+  cta: "lift group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-lime px-7 text-[16px] font-bold text-lime-ink no-underline hover:brightness-[1.03] disabled:cursor-not-allowed disabled:opacity-45",
+  dark: "lift group inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-navy px-7 text-[16px] font-bold text-navy-fg no-underline disabled:cursor-not-allowed disabled:opacity-45",
+  outline: "lift group inline-flex min-h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-ink bg-card px-6 text-[15px] font-semibold text-ink no-underline hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-45",
+  ghost: "group inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-semibold text-ink-2 no-underline transition-colors hover:text-ink disabled:invisible",
 };
+
+/** A label whose trailing "→" (or leading "←") moves on hover (motion, DECISIONS #66). Text only, no logic. */
+export function Arrowed({ children }: { children: string }) {
+  if (children.endsWith("→")) return <>{children.slice(0, -1).trimEnd()}{" "}<span aria-hidden="true" className="nudge">→</span></>;
+  if (children.startsWith("←")) return <><span aria-hidden="true" className="nudge nudge-back">←</span>{" "}{children.slice(1).trimStart()}</>;
+  return <>{children}</>;
+}
 
 export function Card({ children, className = "", as: Tag = "section" }:
   { children: ReactNode; className?: string; as?: "section" | "article" | "div" | "figure" }) {
@@ -62,7 +69,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
         {options.map((o) => (
           <button key={o.value} type="button" title={o.title} disabled={disabled || o.disabled}
             aria-pressed={o.value === value} onClick={() => onChange(o.value)}
-            className={`num min-h-10 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap transition
+            className={`num min-h-10 rounded-[10px] px-4 text-[15px] font-semibold whitespace-nowrap transition active:scale-95
               disabled:cursor-not-allowed disabled:opacity-45
               ${o.value === value ? "bg-card text-ink shadow-[0_1px_3px_rgba(14,26,51,.12)] dark:shadow-none dark:ring-1 dark:ring-line" : "text-ink-2 hover:text-ink"}`}>
             {o.label}
@@ -203,7 +210,7 @@ function Tip({ children, label, trigger }: { children: ReactNode; label: string;
         className="grid place-items-center rounded-full">{trigger(open)}</button>
       {open && (
         <span id={id} role="tooltip"
-          className="absolute bottom-[calc(100%+10px)] left-1/2 z-40 w-[270px] max-w-[78vw] -translate-x-1/2 rounded-[12px] border border-white/10 bg-[#0e1a33] px-3.5 py-3 text-left text-[13px] font-normal normal-case leading-[1.5] tracking-normal whitespace-normal text-white shadow-lift">
+          className="tip-in absolute bottom-[calc(100%+10px)] left-1/2 z-40 w-[270px] max-w-[78vw] -translate-x-1/2 rounded-[12px] border border-white/10 bg-[#0e1a33] px-3.5 py-3 text-left text-[13px] font-normal normal-case leading-[1.5] tracking-normal whitespace-normal text-white shadow-lift">
           {children}
         </span>
       )}
@@ -224,8 +231,8 @@ export function InfoTip({ children }: { children: ReactNode }) {
 export function HelpTip({ children, label }: { children: ReactNode; label?: string }) {
   const t = useT();
   return <Tip label={label ?? t.ux.help} trigger={(open) => (
-    <span className={`grid h-[22px] w-[22px] place-items-center rounded-full border text-[12px] font-semibold leading-none transition-colors
-      ${open ? "border-ink bg-ink text-card" : "border-fog bg-card text-ink-2 hover:border-ink hover:text-ink"}`}>?</span>)}>{children}</Tip>;
+    <span className={`grid h-[22px] w-[22px] place-items-center rounded-full border text-[12px] font-semibold leading-none transition
+      ${open ? "scale-110 border-ink bg-ink text-card" : "border-fog bg-card text-ink-2 hover:scale-110 hover:border-ink hover:text-ink"}`}>?</span>)}>{children}</Tip>;
 }
 
 /** "This is a possible variant, not a promise" (DESIGN_SPEC §5): on the home page, the result and "Choose yourself". */
@@ -284,7 +291,7 @@ export function ResultHero({ label, items, children, action }:
 export function Advanced({ summary, children }: { summary: string; children: ReactNode }) {
   return (
     <details className="group">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-card px-6 text-[16px] font-bold text-ink shadow-soft [&::-webkit-details-marker]:hidden">
+      <summary className="lift-sm flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-card)] border border-line bg-card px-6 text-[16px] font-bold text-ink shadow-soft hover:border-steel [&::-webkit-details-marker]:hidden">
         {summary}<Chevron />
       </summary>
       <div className="mt-6 flex flex-col gap-8">{children}</div>

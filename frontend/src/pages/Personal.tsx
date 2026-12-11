@@ -4,7 +4,7 @@
 // The profile and the answers live in the shared session state (state.tsx), never stored.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, DataMissing, Refused, type FilterRows, type Personal as R, type PersonalPortfolio } from "../api";
-import { Advanced, Badge, btn, Card, Disclaimer, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField,
+import { Advanced, Arrowed, Badge, btn, Card, Disclaimer, ErrorBox, FieldError, Fade, Fold, HelpTip, Loading, NumberField,
   Segmented, SelectField, Table } from "../components/ui";
 import { kzt, month, num, pct, riskLevel, share, swingLevel } from "../format";
 import { useNames, useT } from "../i18n";
@@ -22,9 +22,9 @@ const STEPS = 7;
 function Choice({ on, onPick, label, sub }: { on: boolean; onPick: () => void; label: string; sub: string }) {
   return (
     <button type="button" role="radio" aria-checked={on} onClick={onPick}
-      className={`flex items-center gap-4 rounded-[18px] border-[1.5px] px-5 py-4 text-left transition
+      className={`lift-sm flex items-center gap-4 rounded-[18px] border-[1.5px] px-5 py-4 text-left
         ${on ? "border-ink bg-lime-soft" : "border-line bg-card hover:border-steel"}`}>
-      <span aria-hidden="true" className={`h-[22px] w-[22px] shrink-0 rounded-full bg-card ${on ? "border-[7px] border-ink" : "border-2 border-fog"}`} />
+      <span aria-hidden="true" className={`h-[22px] w-[22px] shrink-0 rounded-full bg-card transition-[border-width,border-color] duration-200 ${on ? "pop border-[7px] border-ink" : "border-2 border-fog"}`} />
       <span className="flex flex-col gap-1">
         <b className="text-[17px] text-ink">{label}</b>
         <span className="text-[14px] leading-[1.45] text-ink-2">{sub}</span>
@@ -36,7 +36,7 @@ function Choice({ on, onPick, label, sub }: { on: boolean; onPick: () => void; l
 function Pill({ on, onPick, children }: { on: boolean; onPick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onPick}
-      className={`min-h-12 rounded-[14px] border-[1.5px] px-5 text-[16px] font-semibold transition
+      className={`lift-sm min-h-12 rounded-[14px] border-[1.5px] px-5 text-[16px] font-semibold
         ${on ? "border-navy bg-navy text-navy-fg" : "border-line bg-card text-ink hover:border-steel"}`}>{children}</button>);
 }
 
@@ -46,15 +46,15 @@ function ResultTiles({ x }: { x: PersonalPortfolio }) {
   const level = swingLevel(x.volatility);
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-[18px] bg-lime-soft px-5 py-4">
+      <div className="lift-sm rounded-[18px] bg-lime-soft px-5 py-4">
         <div className="flex items-center gap-1.5 text-[13px] text-lime-soft-ink">{d.avgYear}<HelpTip>{d.avgTip}</HelpTip></div>
         <div className="num display mt-1 text-[38px] leading-none text-lime-ink dark:text-lime">{pct(x.expected_return, 1)}</div>
       </div>
-      <div className="rounded-[18px] bg-subtle px-5 py-4">
+      <div className="lift-sm rounded-[18px] bg-subtle px-5 py-4">
         <div className="flex items-center gap-1.5 text-[13px] text-ink-2">{x.real_hist >= 0 ? d.beatInfl : d.lostInfl}<HelpTip>{d.realTip}</HelpTip></div>
         <div className={`num mt-1 text-[24px] font-bold ${x.real_hist >= 0 ? "text-ink" : "text-bad"}`}>{pct(x.real_hist, 1, true)}</div>
       </div>
-      <div className="rounded-[18px] bg-subtle px-5 py-4">
+      <div className="lift-sm rounded-[18px] bg-subtle px-5 py-4">
         <div className="flex items-center gap-1.5 text-[13px] text-ink-2">{d.swing}<HelpTip>{d.swingTip(pct(x.volatility, 1))}</HelpTip></div>
         <div className="mt-1 text-[24px] font-bold text-ink">{level ? d.swingLevels[level] : "—"}</div>
       </div>
@@ -91,7 +91,10 @@ function Quiz({ r, loading, onDone, step, setStep }: { r: R | undefined; loading
   const rt = (i: number, v: number) => set({ rtAnswers: c.rtAnswers.map((a, j) => (j === i ? v : a)) });
   const q = [d.qAge, d.qSaved, d.qOpv, d.qFall(kzt(c.amount), after10 != null ? kzt(after10) : "—"), d.qGoal, d.qExp, d.qLoss][step];
   const head = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { head.current?.focus({ preventScroll: true }); }, [step]);
+  // Motion: the next question slides in from the right, the previous one from the left
+  const prev = useRef(step);
+  const dir = step >= prev.current ? "q-next" : "q-back";
+  useEffect(() => { head.current?.focus({ preventScroll: true }); prev.current = step; }, [step]);
 
   return (
     <div className="flex flex-wrap items-start gap-7">
@@ -100,8 +103,9 @@ function Quiz({ r, loading, onDone, step, setStep }: { r: R | undefined; loading
           <div className="flex justify-between gap-3 text-[14px] font-semibold text-ink-2">
             <span>{d.qOf(step + 1, STEPS)}</span><span>{step < 3 ? d.secAbout : d.secRisk}</span></div>
           <div className="h-2 overflow-hidden rounded-full bg-subtle" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step + 1}>
-            <div className="h-full rounded-full bg-good transition-all duration-300" style={{ width: `${((step + 1) / STEPS) * 100}%` }} /></div>
+            <div className="h-full rounded-full bg-good transition-all duration-500 ease-out" style={{ width: `${((step + 1) / STEPS) * 100}%` }} /></div>
         </div>
+        <div key={step} className={`flex flex-col gap-6 ${dir}`}>
         <div className="flex flex-col gap-2.5">
           <h1 ref={head} tabIndex={-1} className="display text-[30px] leading-[1.1] outline-none sm:text-[38px]">{q.title}</h1>
           <p className="text-[17px] leading-[1.55] text-ink-2">{q.hint}</p>
@@ -204,11 +208,12 @@ function Quiz({ r, loading, onDone, step, setStep }: { r: R | undefined; loading
             </Fold>
           </div>)}
 
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
-          <button type="button" className={btn.ghost} disabled={step === 0} onClick={() => setStep(step - 1)}>{d.back}</button>
+          <button type="button" className={btn.ghost} disabled={step === 0} onClick={() => setStep(step - 1)}><Arrowed>{d.back}</Arrowed></button>
           {step < STEPS - 1
             ? <button type="button" className={btn.dark} disabled={!valid || (step === 0 && loading && !r)} onClick={() => setStep(step + 1)}>{d.next}</button>
-            : <button type="button" className={btn.cta} disabled={!valid || !r?.investment_decision} onClick={onDone}>{d.showResult}</button>}
+            : <button type="button" className={btn.cta} disabled={!valid || !r?.investment_decision} onClick={onDone}><Arrowed>{d.showResult}</Arrowed></button>}
         </div>
       </section>
 
@@ -270,7 +275,7 @@ function Result({ r, busy, onEdit }: { r: R; busy: boolean; onEdit: () => void }
   const realLine = (v: number) => (v >= 0 ? d.beatLine(pct(v, 1, true)) : d.lostLine(pct(v, 1, true)));
 
   return (
-    <Fade busy={busy} className="flex flex-col gap-6">
+    <Fade busy={busy} className="stagger flex flex-col gap-6">
       {/* stepper + profile chips */}
       <div className="no-print flex flex-col gap-4">
         <ol className="flex flex-wrap gap-2.5">
@@ -317,14 +322,14 @@ function Result({ r, busy, onEdit }: { r: R; busy: boolean; onEdit: () => void }
       {/* if nothing changes vs our variant */}
       {!keep && (
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex flex-col gap-1.5 rounded-[22px] border border-line bg-card p-6">
+          <div className="lift-card flex flex-col gap-1.5 rounded-[22px] border border-line bg-card p-6">
             <span className="text-[13px] font-semibold tracking-[0.05em] text-ink-2 uppercase">{d.ifNothing}</span>
             <b className="text-[22px] text-ink">{d.allNbk}</b>
             <span className="text-[16px] text-ink-2">{d.avgLine(pct(nb.expected_return, 1))}</span>
             <span className={`text-[16px] font-semibold ${nb.real_hist >= 0 ? "text-good" : "text-bad"}`}>{realLine(nb.real_hist)}</span>
           </div>
           {x && !none ? (
-            <div className="flex flex-col gap-1.5 rounded-[22px] bg-hero p-6 text-hero-fg">
+            <div className="lift-card flex flex-col gap-1.5 rounded-[22px] bg-hero p-6 text-hero-fg">
               <span className="text-[13px] font-semibold tracking-[0.05em] text-lime uppercase">{d.ours}</span>
               <b className="text-[22px]">{held.map((h) => names[h.k] ?? h.k).join(" · ")}</b>
               <span className="text-[16px] text-hero-muted">{d.avgLine(pct(x.expected_return, 1))}</span>
@@ -351,7 +356,7 @@ function Result({ r, busy, onEdit }: { r: R; busy: boolean; onEdit: () => void }
             <div className="flex justify-between gap-3 text-[13px] text-ink-2">
               <span>{d.scaleCalm}</span><b className="text-ink">{d.scaleYou(lw)}</b><span>{d.scaleTop}</span></div>
             <div className="relative h-2.5 rounded-full bg-gradient-to-r from-[#cfe8f3] to-lime" aria-hidden="true">
-              <span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-card bg-navy shadow"
+              <span className="travel absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-card bg-navy shadow"
                 style={{ left: `${rp.s * 100}%` }} />
             </div>
           </div>
@@ -382,7 +387,7 @@ function Result({ r, busy, onEdit }: { r: R; busy: boolean; onEdit: () => void }
       <section className="no-print flex flex-col gap-3 rounded-[24px] bg-hero p-7 text-hero-fg">
         <h2 className="text-[22px] font-bold text-hero-fg">{d.notFitTitle}</h2>
         <p className="text-[16px] text-hero-muted">{d.notFitText}</p>
-        <div><a href="#/strategy/compare" className={btn.cta}>{d.notFitCta}</a></div>
+        <div><a href="#/strategy/compare" className={btn.cta}><Arrowed>{d.notFitCta}</Arrowed></a></div>
       </section>
 
       <Advanced summary={`${d.specialists} · ${d.specialistsLead}`}>

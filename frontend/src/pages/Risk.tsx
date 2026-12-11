@@ -68,8 +68,8 @@ function Rolling({ title, a, b, labels, fmt , keys }: { title: string; a: Point[
           <ReferenceLine y={0} stroke={c.zero} />
           <Tooltip cursor={c.cursor} content={<PillTip labelFormat={month} valueFormat={(v) => fmt(v)}
             nameFormat={(k) => (k === "a" ? labels[0] : labels[1])} colourOf={(k) => colour(k === "a" ? keys[0] : keys[1])} />} />
-          <Line type="monotone" dataKey="a" stroke={colour(keys[0])} strokeWidth={3} filter="url(#glow-risk)" dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive={false} />
-          <Line type="monotone" dataKey="b" stroke={colour(keys[1])} strokeWidth={2.6} strokeDasharray="6 4" dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive={false} />
+          <Line type="monotone" dataKey="a" stroke={colour(keys[0])} strokeWidth={3} filter="url(#glow-risk)" dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive animationDuration={1100} animationEasing="ease-out" />
+          <Line type="monotone" dataKey="b" stroke={colour(keys[1])} strokeWidth={2.6} strokeDasharray="6 4" dot={false} activeDot={{ r: 4, strokeWidth: 0 }} isAnimationActive animationDuration={1100} animationEasing="ease-out" />
         </LineChart>
       </ResponsiveContainer>
     </ChartPanel>
