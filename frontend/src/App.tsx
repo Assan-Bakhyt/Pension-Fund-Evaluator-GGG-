@@ -12,6 +12,7 @@ import Strategy from "./pages/Strategy";
 import RuleLab from "./pages/RuleLab";
 import { LANGS, useLang, useT } from "./i18n";
 import { softly } from "./motion";
+import { useScrollReveal } from "./reveal";
 import { ClosedBanner, EligibilityProvider } from "./entities";
 import { ChoicesProvider, useAsync } from "./state";
 import { useTheme } from "./theme";
@@ -144,6 +145,7 @@ function Shell() {
   const [base, ...rest] = route.split("/");
   const current = ROUTES.find((r) => r.id === base) ?? ROUTES[0];
   const home = current.id === "home";
+  useScrollReveal(current.id);
   return (
     <div className="flex min-h-screen flex-col">
       <header className={`sticky top-0 z-30 border-b border-line bg-card/95 backdrop-blur dark:bg-canvas/90 transition-transform duration-300 ease-out

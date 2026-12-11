@@ -93,7 +93,7 @@ export default function Home() {
       <section className="bg-subtle/70 px-4 py-16 sm:px-8 dark:bg-card/40">
         <div className="mx-auto flex max-w-[1176px] flex-col gap-8">
           <h2 className="display text-[34px] sm:text-[40px]">{d.howTitle}</h2>
-          <ol className="stagger grid gap-5 md:grid-cols-3">
+          <ol className="grid gap-5 md:grid-cols-3">
             {d.howSteps.map((s, i) => (
               <li key={s.t} className="lift-card flex flex-col gap-2.5 rounded-[20px] bg-card p-6 shadow-soft">
                 <span className="num grid h-10 w-10 place-items-center rounded-full bg-navy font-bold text-lime dark:bg-hero">{i + 1}</span>
@@ -118,7 +118,7 @@ export default function Home() {
 
       <section className="mx-auto flex w-full max-w-[1240px] flex-col gap-7 px-4 pt-16 pb-6 sm:px-8">
         <h2 className="display text-[34px] sm:text-[40px]">{d.plainTitle}</h2>
-        <div className="stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {d.plain.map((x) => (
             <div key={x.t} className="lift-card flex flex-col gap-2 rounded-[20px] border border-line bg-card p-6">
               <b className="text-[18px] text-ink">{x.t}</b>

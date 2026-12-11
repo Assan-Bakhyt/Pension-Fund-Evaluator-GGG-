@@ -275,7 +275,7 @@ function Result({ r, busy, onEdit }: { r: R; busy: boolean; onEdit: () => void }
   const realLine = (v: number) => (v >= 0 ? d.beatLine(pct(v, 1, true)) : d.lostLine(pct(v, 1, true)));
 
   return (
-    <Fade busy={busy} className="stagger flex flex-col gap-6">
+    <Fade busy={busy} className="flex flex-col gap-6">
       {/* stepper + profile chips */}
       <div className="no-print flex flex-col gap-4">
         <ol className="flex flex-wrap gap-2.5">
