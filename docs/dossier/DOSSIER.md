@@ -49,6 +49,7 @@ Rule in one line: once a year (decisions every March from 2023) take the last 24
 - #43–#48 Strategy tab "Pension Advisor 2.0", a calculator built on the updated rule card (`RULE_CARD_ADVISOR.md`). The research rule B1 is unchanged.
 - #49–#50, #54 Fresh Series Drill: the frozen rule on an unseen file in one command (D4); one evidence function for both.
 - #51 forward ledger (D5); #52 bootstrap block-length check (D3); #53 "Do Nothing" now says that 100% ENPF/NBK also fails the inflation filter.
+- #58–#60 (after the freeze, product only — B1, its settings and `evidence/` unchanged, no trial row): the Personalized Strategy ("My strategy") built on the same estimates; one Strategy page with sub-sections My strategy / Compare yourself / Rule B1. #61–#64 records and documents (ASSUMPTIONS.md, LIMITATIONS.md).
 - #55 freeze: the two settings left open at GA2 (execution delay, rebalancing threshold) were fixed at the values always used (0 months; rebalance on any change), so no number moved. #56 E4 shows the test window once opened. #57 test period opened once, 2026-12-11.
 
 ## D3. Evidence
@@ -185,6 +186,9 @@ Reading: whatever block length is used, no private manager is distinguishable fr
 - *Data:* unit values are taken as net of fees (to be confirmed against ENPF's method); most legal facts in the register are not yet verified; Halyk Global Markets is excluded from the whole history (survivorship) and Tansar has too little data to be held.
 - *Diversification:* after 2025-03 the rule held no ENPF/NBK at all; risk across managers was measured only from two years of their own history.
 
+- *Personalized Strategy:* its parameters are model assumptions (ASSUMPTIONS.md). In the T-15 check (`annex/personal_sensitivity.csv`, five control clients, 16 variants each) the decision never changed (DS = 1.00) because 100% ENPF/NBK fails the inflation filter in every variant; weights moved mainly with the 40% cap per manager (PWD up to 0.55).
+- Full list: LIMITATIONS.md.
+
 **Next steps.** Add a line to the forward ledger every time ENPF publishes a new month (`python scripts/forward_ledger.py --append`); re-check E2 when another year of data exists; ask ENPF to confirm the fee treatment; verify the legal facts in `config/pension_rules.yaml`.
 
 **Forward ledger**
@@ -197,4 +201,4 @@ The ledger records, before the next month is known, what the frozen rule says on
 
 ## D6. Appendices
 
-`trials.csv`, `trials_drill.csv`, `AI_USE.md`, `DECISIONS.md`, `CONTRIBUTIONS.md`, `REUSE_CHANGES.md`, test report `docs/dossier/test_report.txt`, `annex/bootstrap_sensitivity.csv`, `forward_ledger.csv`, `docs/TOY_EXAMPLE.md`, `docs/CANARY.md`.
+`trials.csv`, `trials_drill.csv`, `AI_USE.md`, `DECISIONS.md`, `CONTRIBUTIONS.md`, `REUSE_CHANGES.md`, test report `docs/dossier/test_report.txt`, `annex/bootstrap_sensitivity.csv`, `annex/personal_sensitivity.csv`, `ASSUMPTIONS.md`, `LIMITATIONS.md`, `forward_ledger.csv`, `docs/TOY_EXAMPLE.md`, `docs/CANARY.md`.
