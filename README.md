@@ -87,6 +87,14 @@ The drill writes `evidence/drill/<file>/` (settings, data problems with line num
 
 Pages not in the menu but served by the app: Forecast (`#/forecast`, scenario) and the Rule Lab (`#/rulelab`, GA2 evidence; also linked in the footer).
 
+## Personalized Strategy (`#/personal`)
+
+A separate tab: about you → preferences (three risk questions, loss limit, NBK share auto/manual) → portfolio with a
+decision (TRANSFER / TRANSFER_CAUTION / KEEP_ENPF / INFEASIBLE), the comparison with 100% NBK and, under "More
+details", stresses, filters PASS/FAIL and recovery. Core `src/pfe/core/profile.py`, API `POST /api/advisor` with
+`objective: "personal"`, parameters `config/advisor_demo.json` → `personal`, method docs/METHODS.md §P, decisions
+#58–#59, sensitivity `python scripts/personal_sensitivity.py` → `annex/personal_sensitivity.csv`.
+
 ## Pension Advisor Kazakhstan 2.0
 
 После установки зависимостей (`python -m pip install -r requirements.txt`) запустите

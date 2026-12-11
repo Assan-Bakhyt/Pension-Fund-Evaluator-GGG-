@@ -3,6 +3,7 @@
 // E-block titles, source names) are translated by their stable key; text written by the team in
 // RULE_CARD.md / RESULT_CARD.md and the raw ENPF category names are shown as written.
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { PS } from "./i18n_personal";
 import { setFormatLang, type Lang } from "./format";
 import { softly } from "./motion";
 import { useChoices } from "./state";
@@ -60,7 +61,7 @@ const en = {
     } as Record<string, string>,
   },
   shell: {
-    nav: { strategy: "Strategy", overview: "Compare", mix: "Pension mix", risk: "Risk", composition: "Portfolios", forecast: "Forecast", rulelab: "Rule Lab", data: "About data" } as Record<string, string>,
+    nav: { strategy: "Strategy", personal: "Personal strategy", overview: "Compare", mix: "Pension mix", risk: "Risk", composition: "Portfolios", forecast: "Forecast", rulelab: "Rule Lab", data: "About data" } as Record<string, string>,
     navAria: "Sections", langAria: "Interface language",
     toLight: "Switch to light theme", toDark: "Switch to dark theme", light: "Light theme", dark: "Dark theme",
     capsule: (s: string, e: string, n: number) => `OFFLINE CACHE • WINDOW: ${s} – ${e} • TRIALS: ${n}`,
@@ -608,6 +609,7 @@ const en = {
     filesDetails: "For checking: files, sources and the update command", methodsDetails: "How we calculate", update: "Update the snapshot (needs internet):",
     methodsMore: "Every formula: docs/METHODS.md · sources and cross-checks: DATA.md · decisions: DECISIONS.md.",
   },
+  ps: PS.en,
 };
 
 export type Dict = typeof en;
@@ -646,7 +648,7 @@ const ru: Dict = {
     },
   },
   shell: {
-    nav: { strategy: "Стратегия", overview: "Сравнение", mix: "Пенсионный микс", risk: "Риск", composition: "Портфели", forecast: "Прогноз", rulelab: "Rule Lab", data: "О данных" },
+    nav: { strategy: "Стратегия", personal: "Персональная стратегия", overview: "Сравнение", mix: "Пенсионный микс", risk: "Риск", composition: "Портфели", forecast: "Прогноз", rulelab: "Rule Lab", data: "О данных" },
     navAria: "Разделы", langAria: "Язык интерфейса",
     toLight: "Включить светлую тему", toDark: "Включить тёмную тему", light: "Светлая тема", dark: "Тёмная тема",
     capsule: (s, e, n) => `ОФЛАЙН-КЭШ • ОКНО: ${s} – ${e} • ИСПЫТАНИЙ: ${n}`,
@@ -1193,6 +1195,7 @@ const ru: Dict = {
     filesDetails: "Для проверки: файлы, источники и команда обновления", methodsDetails: "Как мы считаем", update: "Обновить снимок (нужен интернет):",
     methodsMore: "Все формулы: docs/METHODS.md · источники и сверки: DATA.md · решения: DECISIONS.md.",
   },
+  ps: PS.ru,
 };
 
 // ------------------------------------------------------------------ Қазақша
@@ -1229,7 +1232,7 @@ const kk: Dict = {
     },
   },
   shell: {
-    nav: { strategy: "Стратегия", overview: "Салыстыру", mix: "Зейнетақы миксі", risk: "Тәуекел", composition: "Портфельдер", forecast: "Болжам", rulelab: "Rule Lab", data: "Деректер туралы" },
+    nav: { strategy: "Стратегия", personal: "Жеке стратегия", overview: "Салыстыру", mix: "Зейнетақы миксі", risk: "Тәуекел", composition: "Портфельдер", forecast: "Болжам", rulelab: "Rule Lab", data: "Деректер туралы" },
     navAria: "Бөлімдер", langAria: "Интерфейс тілі",
     toLight: "Жарық тақырыпқа ауысу", toDark: "Қараңғы тақырыпқа ауысу", light: "Жарық тақырып", dark: "Қараңғы тақырып",
     capsule: (s, e, n) => `ОФЛАЙН КЭШ • КЕЗЕҢ: ${s} – ${e} • СЫНАҚТАР: ${n}`,
@@ -1776,6 +1779,7 @@ const kk: Dict = {
     filesDetails: "Тексеру үшін: файлдар, дереккөздер және жаңарту командасы", methodsDetails: "Біз қалай есептейміз", update: "Көшірмені жаңарту (интернет қажет):",
     methodsMore: "Барлық формулалар: docs/METHODS.md · дереккөздер мен салыстырулар: DATA.md · шешімдер: DECISIONS.md.",
   },
+  ps: PS.kk,
 };
 
 const DICTS: Record<Lang, Dict> = { en, ru, kk };

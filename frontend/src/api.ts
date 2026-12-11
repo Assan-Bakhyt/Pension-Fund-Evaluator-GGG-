@@ -222,6 +222,59 @@ export type AdvisorFeasible = Advisor & {
 };
 export const isFeasible = (d: Advisor): d is AdvisorFeasible => d.status === "FEASIBLE";
 
+// Personalized Strategy tab: pfe.core.profile via POST /api/advisor with objective "personal" (DECISIONS #58)
+export type PersonalIn = {
+  objective: "personal"; age: number; sex: "male" | "female" | "unspecified"; amount: number;
+  income_mode: "opv" | "salary"; contribution: number; salary: number | null; still_employed: boolean;
+  rt_answers: number[] | null; limit: number | null; nbrk_mode: "auto" | "manual"; nbrk: number;
+  current_weights: Record<string, number> | null;
+};
+export type InvestmentDecision = "PAYOUT" | "DATA_MISSING" | "INFEASIBLE" | "KEEP_ENPF" | "TRANSFER_CAUTION" | "TRANSFER";
+export type PersonalFilter = "real_floor" | "loss_limit" | "recovery";
+export type PersonalBreach = PersonalFilter | "risk_target" | "no_manager" | "private_cap" | "combined";
+export type RecoveryRow = { completed: number; current: number; observed: number; months: number; depth: number;
+  start: string | null; end: string | null; months_available: number; pass: boolean };
+export type FilterRows = {
+  real_floor: { applied: boolean; pass: boolean; value: number; annual: number };
+  loss_limit: { applied: boolean; pass: boolean; limit: number | null; worst: number; loss: number };
+  recovery: RecoveryRow;
+};
+export type PersonalPortfolio = {
+  weights: number[]; annual_return: number; expected_return: number; mu_monthly: number; volatility: number;
+  real_mean: number; real_hist: number; real_floor_ok: boolean; stresses: Record<string, number>; worst: number;
+  usd_share: number; hhi: number; amounts: number[]; loss: number; filters?: FilterRows;
+};
+export type Personal = {
+  objective: "personal"; funds: string[]; model_version: string;
+  contribution_summary: { mode: "opv" | "salary"; employed: boolean; typed: number; raw: number; monthly: number;
+    annual: number; cap: number | null; capped: boolean; cap_verified: boolean; real_growth: number };
+  risk_profile: { years: number; pv_c: number; hcr: number | null; status: string; rc: number | null; rt: number | null;
+    glide: number | null; s: number | null; limited_by: ("rc" | "rt" | "glide")[]; saved_share: number | null };
+  glide_nodes: [number, number][]; assumptions: Record<string, number>;
+  retirement: { retire_age: number; years: number; months: number; sex_assumed: boolean };
+  nbrk_mode: "auto" | "manual"; nbrk: number | null; limit: number | null; private_cap: number;
+  months_to_retirement: number; limit_examples: { limit: number; loss: number; after: number }[];
+  status: "FEASIBLE" | "INFEASIBLE" | "PAYOUT" | "DATA_MISSING" | null; action: "TRANSFER" | "DO_NOTHING" | null;
+  breach: PersonalBreach[]; investment_decision: InvestmentDecision | null; decision_rule: number | null;
+  decision_reasons?: string[];
+  // present once the calculation ran (not for PAYOUT / DATA_MISSING / unanswered risk questions)
+  target_volatility?: { sigma_min: number; sigma_maxret: number; sigma_target: number; min_weights: number[];
+    maxret_weights: number[]; base_candidates: number };
+  nbrk_check?: PersonalPortfolio & { filters: FilterRows; pass: boolean; within_target: boolean };
+  candidates?: number; real_filter_applied?: boolean; months_available?: number;
+  filter_counts?: Record<PersonalBreach | "all", number> | null;
+  no_filter?: (PersonalPortfolio & { filters: FilterRows }) | null;
+  selected?: PersonalPortfolio | null; filter_results?: FilterRows | null;
+  weights?: number[] | null; amounts?: number[] | null; delta_mu?: number | null; delta_expected?: number | null;
+  rebalance?: { current: number[]; turnover: number; amount: number } | null;
+  recovery_results?: { portfolio: RecoveryRow; funds: (RecoveryRow & { key: string })[] } | null;
+  schedule?: { next_review: string; next_glide_node: { years: number; in_years: number; c: number } | null };
+  excluded?: { key: string; status: Status }[];
+  history?: Advisor["history"]; fx_stress?: FxStress; usd_as_of?: string;
+  shock_values?: Record<string, number[]>;
+  data_version?: { returns_to: string | null; estimates_to: string; usd_as_of: string };
+};
+
 export type EBlock ={ title: string; status: "ok" | "awaiting_rule"; [k: string]: unknown };
 export type RuleLab = {
   status: "ok" | "rule_not_defined";
@@ -274,6 +327,21 @@ export const api = {
     if (r.status === 422) {
       const d = await r.json().catch(() => ({}));
       const det = d.detail ?? {};
+      throw new Refused(typeof det === "string" ? det : (det.message ?? JSON.stringify(det)), det.code ?? "invalid");
+    }
+    if (r.status === 503) {
+      const det = (await r.json().catch(() => ({}))).detail ?? {};
+      if (det.status === "DATA_MISSING") throw new DataMissing(det.message ?? "", det.series, det.missing ?? []);
+      throw new Error(typeof det === "string" ? det : JSON.stringify(det));
+    }
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  },
+  personal: async (body: PersonalIn): Promise<Personal> => {
+    const r = await fetch("/api/advisor", { method: "POST", headers: { "Content-Type": "application/json" },
+                                            body: JSON.stringify(body) });
+    if (r.status === 422) {
+      const det = (await r.json().catch(() => ({}))).detail ?? {};
       throw new Refused(typeof det === "string" ? det : (det.message ?? JSON.stringify(det)), det.code ?? "invalid");
     }
     if (r.status === 503) {

@@ -26,6 +26,8 @@ import openpyxl
 
 from pfe import config
 from pfe.core import advisor
+from pfe.core import evidence
+from pfe.core import profile as personal_core
 from pfe.core import eligibility as elig
 from pfe.core import metrics
 from pfe.core import views
@@ -244,8 +246,9 @@ def _opv_rule(rules=None):
 
 class AdvisorInputs(BaseModel):
     age: int = Field(30, ge=18, le=100)
-    sex: str = Field("male", pattern="^(male|female)$")
-    amount: float = Field(10_000_000, gt=0, le=1e15)
+    # "unspecified" and amount 0 are accepted only by objective "personal" (checked in advisor_result)
+    sex: str = Field("male", pattern="^(male|female|unspecified)$")
+    amount: float = Field(10_000_000, ge=0, le=1e15)
     contribution: float = Field(60_000, ge=0, le=1e12)
     contribution_growth: float = Field(10, ge=-100, le=1000)
     growth_from_month: int = Field(13, ge=1, le=ADVISOR_DEMO["horizon_months"])
@@ -254,6 +257,13 @@ class AdvisorInputs(BaseModel):
     limit: int | None = None
     inflation: float = Field(ADVISOR_DEMO["slider_defaults"]["inflation"], gt=-100, le=1000)
     fx_change: float = Field(ADVISOR_DEMO["slider_defaults"]["fx_change"], ge=-100, le=1000)
+    # Personalized Strategy (objective "personal", DECISIONS #58); ignored by the five other objectives
+    income_mode: str = Field("opv", pattern="^(opv|salary)$")
+    salary: float | None = Field(None, ge=0, le=1e13)
+    still_employed: bool = True
+    rt_answers: list[float] | None = Field(None, min_length=3, max_length=3)
+    nbrk_mode: str = Field("manual", pattern="^(manual|auto)$")
+    current_weights: dict[str, float] | None = None      # % per fund (FUNDS keys), sum 100
 
 
 @functools.lru_cache(maxsize=2)
@@ -296,9 +306,14 @@ def _advisor_data():
 
 @app.post("/api/advisor")
 def advisor_result(inputs: AdvisorInputs):
-    """Strategy tab: NBK share + objective + stress-loss limit -> private split, cards per NBK share, projection."""
+    """Strategy tab: NBK share + objective + stress-loss limit -> private split, cards per NBK share, projection.
+    objective "personal": the Personalized Strategy tab (pfe.core.profile)."""
+    if inputs.objective == "personal":
+        return _personal(inputs)
     if inputs.objective not in advisor.OBJECTIVES or inputs.limit not in advisor.LIMITS:
         raise HTTPException(422, {"code": "invalid", "message": "Unsupported objective or loss limit."})
+    if inputs.sex not in ("male", "female") or inputs.amount <= 0:
+        raise HTTPException(422, {"code": "invalid", "message": "Sex (male/female) and savings above 0 are required."})
     rule = registry.fact(RETIREMENT_FACT)
     if inputs.age >= rule[inputs.sex]:
         raise HTTPException(422, {"code": "retirement_age",
@@ -320,6 +335,75 @@ def advisor_result(inputs: AdvisorInputs):
     res.update(history=history, usd_as_of=max(c["as_of"] for c in fund_ccy.values()), fx_stress=fx,
                retirement_rule=rule, opv_rule=opv)
     return res
+
+
+@functools.lru_cache(maxsize=2)
+def _personal_returns(signature):
+    """Monthly returns of the Advisor funds over their whole history (recovery filter of the personal mode)."""
+    frame, *_ = _snapshot(signature)
+    return frame[list(advisor.FUNDS)].pct_change(fill_method=None)
+
+
+PERSONAL = ADVISOR_DEMO["personal"]
+PERSONAL_MODEL_VERSION = "personal-1.0"
+
+
+def _refuse(code, message):
+    raise HTTPException(422, {"code": code, "message": message})
+
+
+def _personal(inputs: AdvisorInputs):
+    """Personalized Strategy (queue 1 of the brief, DECISIONS #58): every number from pfe.core.profile."""
+    if inputs.limit not in advisor.LIMITS:
+        _refuse("invalid", "Unsupported loss limit.")
+    nbrk = None if inputs.nbrk_mode == "auto" else inputs.nbrk
+    if nbrk is not None and (nbrk % 5 or not 0 <= nbrk <= 100):
+        _refuse("invalid", "The NBK share must be 0–100% in steps of 5.")
+    current = None
+    if inputs.current_weights is not None:
+        cw = inputs.current_weights
+        if set(cw) - set(advisor.FUNDS) or any(v < 0 for v in cw.values()) or abs(sum(cw.values()) - 100) > 0.01:
+            _refuse("current_weights", f"Current weights must be ≥ 0, use the funds {list(advisor.FUNDS)} and sum to 100%.")
+        current = [cw.get(k, 0.0) / 100 for k in advisor.FUNDS]
+    rule = registry.fact(RETIREMENT_FACT)
+    opv = _opv_rule()
+    typed = inputs.salary if inputs.income_mode == "salary" else inputs.contribution
+    if inputs.still_employed and (typed is None or typed <= 0):
+        _refuse("contribution", "Enter the monthly OPV or salary (above 0), or answer that you no longer work.")
+    try:
+        contrib = personal_core.contribution_summary(inputs.income_mode, typed or 0.0, inputs.still_employed,
+                                                     opv["max_contribution"], bool(opv.get("verified")), opv["rate"])
+    except ValueError:
+        _refuse("opv_cap", f"Monthly OPV cannot exceed {opv['max_contribution']:,.0f} ₸.")
+    try:
+        personal_core.risk_tolerance(inputs.rt_answers)       # validates; None while not all answered
+    except ValueError:
+        _refuse("rt_answers", "Each risk answer is 0, 0.5 or 1.")
+    ret = personal_core.years_to_retirement(inputs.age, inputs.sex, rule)
+    today = date.today().strftime("%Y-%m")
+    inp = personal_core.inputs(savings=inputs.amount, contribution=contrib, years=ret["years"],
+                               months_left=ret["months"], answers=inputs.rt_answers, limit=inputs.limit, nbrk=nbrk,
+                               current=current)
+    info = {"model_version": PERSONAL_MODEL_VERSION, "retirement": ret, "retirement_rule": rule, "opv_rule": opv,
+            "input_source": "typed"}
+    if ret["years"] <= 0:                                   # rule 1: PAYOUT, no calculation
+        return evidence.finite({**personal_core.personal(None, None, None, None, inp, PERSONAL, (), today), **info})
+    estimates, fund_ccy, usd, fx, history = _advisor_data()
+    statuses = eligibility(inputs.age, inputs.sex, None)["statuses"]
+    allowed = [statuses[k]["allocatable"] for k in advisor.PRIVATE]
+    shocks = advisor.shock_matrix(ADVISOR_DEMO, usd, fx["shock"])
+    unverified = [f["id"] for f in (rule, opv) if not f.get("verified")
+                  and (f is rule or contrib["capped"])]
+    res = personal_core.personal(estimates, shocks, usd, _personal_returns(enpf.snapshot_signature()), inp,
+                                 PERSONAL, allowed, today, unverified)
+    res.update(info, history=history, fx_stress=fx, usd_as_of=max(c["as_of"] for c in fund_ccy.values()),
+               excluded=[{"key": k, "status": statuses[k]["status"]} for k, ok in zip(advisor.PRIVATE, allowed) if not ok],
+               data_version={"returns_to": history["latest_return_month"], "estimates_to": history["end"],
+                             "usd_as_of": max(c["as_of"] for c in fund_ccy.values())},
+               calculation_windows={"estimates": {"start": history["start"], "end": history["end"],
+                                                  "months": history["months"]}},
+               shock_values={k: v for k, v in zip(advisor.STRESSES, shocks.tolist())})
+    return evidence.finite(res)
 
 
 @app.get("/api/advisor/scenarios.xlsx")

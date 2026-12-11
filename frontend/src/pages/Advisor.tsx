@@ -15,10 +15,10 @@ import { useTheme } from "../theme";
 const OBJECTIVES: AdvisorObjective[] = ["maximin", "variance", "parity", "return", "equal"];
 const STRESSES = ["private_down", "nbrk_down", "market_crisis", "fx_down"];
 
-const primary = "inline-flex min-h-11 items-center justify-center rounded-ui bg-navy px-6 text-base font-semibold text-navy-fg shadow-btn hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45";
-const secondary = "inline-flex min-h-11 items-center justify-center rounded-ui border border-line bg-card px-4 text-sm font-medium text-ink hover:bg-subtle";
+export const primary = "inline-flex min-h-11 items-center justify-center rounded-ui bg-navy px-6 text-base font-semibold text-navy-fg shadow-btn hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45";
+export const secondary = "inline-flex min-h-11 items-center justify-center rounded-ui border border-line bg-card px-4 text-sm font-medium text-ink hover:bg-subtle";
 
-function Tile({ label, value, tone = "ink" }: { label: ReactNode; value: string; tone?: "ink" | "bad" }) {
+export function Tile({ label, value, tone = "ink" }: { label: ReactNode; value: string; tone?: "ink" | "bad" }) {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-ui bg-subtle p-4">
       <span className="text-sm text-steel">{label}</span>
@@ -185,7 +185,7 @@ function FxEffect({ d, change, onChange }: { d: AdvisorFeasible; change: number;
 }
 
 /** Status "not enough data" (DATA_MISSING, HTTP 503): the calculation did not run — distinct from Infeasible / Do Nothing. */
-function DataMissingBox({ e }: { e: DataMissing }) {
+export function DataMissingBox({ e }: { e: DataMissing }) {
   const a = useT().adv;
   const names = useNames();
   const list = e.missing.map((m) => e.series === "currency" ? (names[m] ?? m)
@@ -200,7 +200,7 @@ function DataMissingBox({ e }: { e: DataMissing }) {
 }
 
 /** The actual 24-month window of the calculation, and why it ends before the latest fund returns (CPI lag). */
-function WindowNote({ d }: { d: A }) {
+export function WindowNote({ d }: { d: Pick<A, "history"> }) {
   const a = useT().adv;
   const h = d.history;
   const names = useNames();
@@ -261,7 +261,7 @@ const GOAL_ICONS: Record<AdvisorObjective, ReactNode> = {
 
 /** One choice of a card radio group: check mark top right, a picture, a title and a short text.
  * The chosen card is outlined; the others are greyed out. */
-function OptionCard({ name, on, onPick, visual, title, children }:
+export function OptionCard({ name, on, onPick, visual, title, children }:
   { name: string; on: boolean; onPick: () => void; visual: (on: boolean) => ReactNode; title: string; children: ReactNode }) {
   return (
     <label className={`relative flex cursor-pointer flex-col gap-3 rounded-ui border p-5 transition
@@ -280,7 +280,7 @@ function OptionCard({ name, on, onPick, visual, title, children }:
 }
 
 /** A 48×48 tile with a line icon (navy when chosen). */
-function IconTile({ on, children }: { on: boolean; children: ReactNode }) {
+export function IconTile({ on, children }: { on: boolean; children: ReactNode }) {
   return (
     <span aria-hidden="true" className={`flex h-12 w-12 items-center justify-center rounded-ui transition-colors
       ${on ? "bg-navy text-navy-fg" : "border border-line bg-card text-steel"}`}>
@@ -315,7 +315,7 @@ function GoalPicker({ value, onChange }: { value: AdvisorObjective; onChange: (v
 
 /** Acceptable temporary drop: one card per limit with what it means in tenge for this saver (amounts from the
  * core: profile.limit_examples) and a bar of what remains, plus "don't know" (no limit). */
-function LossPicker({ value, onChange, examples, amount }: { value: number | null; onChange: (v: number | null) => void;
+export function LossPicker({ value, onChange, examples, amount }: { value: number | null; onChange: (v: number | null) => void;
   examples: A["profile"]["limit_examples"]; amount: number }) {
   const a = useT().adv;
   const name = useId();
@@ -430,10 +430,11 @@ export default function Advisor() {
   const tooOld = ageInt != null && retireAge != null && ageInt >= retireAge;
   const maxAge = retireAge != null ? retireAge - 1 : 100;
   const ageBad = rawAge !== "" && !tooOld && (ageInt == null || ageInt < 18 || ageInt > maxAge);
-  const [profile, setProfile] = useState({ contribution: 60_000, contribution_growth: 10, growth_from_month: 13 });
+  const [profile, setProfile] = useState({ contribution_growth: 10, growth_from_month: 13 });
+  const contribution = choices.opv;     // shared with the Personalized Strategy tab
   const fromBad = !Number.isInteger(profile.growth_from_month) || profile.growth_from_month < 1 || profile.growth_from_month > horizon;
   const opvMax = meta.opv_rule.max_contribution;   // legal maximum, computed by the core (pfe.core.advisor.opv_cap)
-  const opvBad = profile.contribution > opvMax;
+  const opvBad = contribution > opvMax;
 
   // ---------------------------------------------------------------- step 2 & 3 settings
   // Scenario sliders start at the rule card's demo values (R7: inflation 10%, USD/KZT −10%; config/advisor_demo.json)
@@ -441,7 +442,7 @@ export default function Advisor() {
                                 inflation: meta.advisor_defaults.inflation, fx_change: meta.advisor_defaults.fx_change });
   const [step, setStep] = useState(1);
   const ready = choices.age != null && sex != null && !tooOld && !ageBad && choices.amount > 0 && !fromBad && !opvBad;
-  const body: AdvisorIn | null = ready ? { age: choices.age!, sex: sex!, amount: choices.amount, ...profile, ...s } : null;
+  const body: AdvisorIn | null = ready ? { age: choices.age!, sex: sex!, amount: choices.amount, contribution, ...profile, ...s } : null;
   const key = useDebounced(JSON.stringify(body), 300);
   const q = useAsync(() => (key === "null" ? Promise.resolve(undefined) : api.advisor(JSON.parse(key))), [key]);
   const d = ready ? q.data : undefined;
@@ -483,9 +484,9 @@ export default function Advisor() {
               options={[{ value: "", label: a.sexPick }, { value: "male", label: t.v3.male }, { value: "female", label: t.v3.female }]} />
             <NumberField money label={a.savings} suffix="₸" value={choices.amount} min={1} help={t.ux.savingsHelp}
               onChange={(v) => v > 0 && set({ amount: v })} />
-            <NumberField money label={a.opv} suffix="₸" value={profile.contribution} help={a.opvHelp}
+            <NumberField money label={a.opv} suffix="₸" value={contribution} help={a.opvHelp}
               error={opvBad ? a.opvMax(kzt(opvMax), meta.opv_rule.income_cap_mzp) : null}
-              onChange={(v) => setProfile({ ...profile, contribution: v })} />
+              onChange={(v) => set({ opv: v })} />
           </div>
           <h3 className="text-[17px] font-medium text-ink">{a.incomeTitle}</h3>
           <div className="grid gap-4 sm:grid-cols-2">

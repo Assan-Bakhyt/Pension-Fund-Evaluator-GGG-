@@ -10,6 +10,10 @@ export type Choices = {
   age: number | null; sex: Sex; selected: string[];
   mix: Record<string, number>;          // pension mix: private manager -> % typed by the saver (ENPF/NBK gets the rest)
   salary: number; retireAge: number | null;   // "at retirement" step and the Forecast page (null = default for the age)
+  // client profile shared by the Strategy and Personalized Strategy tabs (session only, never stored)
+  opv: number;                          // monthly compulsory pension contribution, ₸
+  incomeMode: "opv" | "salary";         // Personalized Strategy: OPV typed, or salary (OPV = 10% computed by the core)
+  employed: boolean;                    // still employed: future contributions; no -> C = 0
   autoPicked: boolean;                  // available companies were ticked once, after the age was first entered
 };
 type Ctx = { meta: Meta; choices: Choices; set: (c: Partial<Choices>) => void; toggle: (key: string) => void };
@@ -27,6 +31,7 @@ export function ChoicesProvider({ meta, children }: { meta: Meta; children: Reac
     age: null, sex: "unspecified",
     selected: meta.entities.filter((e) => e.default_selected).map((e) => e.data_key),
     mix: {}, salary: 400_000, retireAge: null, autoPicked: false,
+    opv: 60_000, incomeMode: "opv", employed: true,
   }));
   const ipm = new Set(meta.managers.map((m) => m.key));
 
